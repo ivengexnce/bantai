@@ -1,6 +1,7 @@
 import { ToolDefinition, TOOL_NAMES, TOOL_RISK_LEVELS, ToolRiskLevel } from '@bantai/shared';
 import { firebaseFirestoreService } from '../database/firebase.service';
 import { ragService } from '../rag/rag.service';
+import { personalMemoryService } from '../memory/memory.service';
 import { buildEmlDocument, mailerService } from '../mail/mailer.service';
 import { buildPreFlightPreview, resolveRiskLevel } from './audit.service';
 import crypto from 'crypto';
@@ -119,12 +120,14 @@ export class ToolRegistryService {
     // 4. Database Retrieval
     this.register({
       name: TOOL_NAMES.DATABASE_RETRIEVAL,
-      description: 'Query personal records (tasks, reminders, calendar events, memories).',
+      description: 'Query personal records (tasks, reminders, calendar events, memories) or expand memory notes by query/memoryId.',
       parameters: {
         type: 'object',
         properties: {
           entityType: { type: 'string', enum: ['tasks', 'reminders', 'calendar', 'memories'], description: 'Collection to query' },
-          filter: { type: 'string', description: 'Optional status filter, e.g. "pending", "scheduled"' }
+          filter: { type: 'string', description: 'Optional status filter, e.g. "pending", "scheduled", "all"' },
+          query: { type: 'string', description: 'Optional search/expansion query for memories' },
+          memoryId: { type: 'string', description: 'Optional specific memory ID to hydrate in full' }
         },
         required: ['entityType']
       },
@@ -337,7 +340,11 @@ export class ToolRegistryService {
             return { success: true, data: events };
           }
           if (entity === 'memories') {
-            const mems = await firebaseFirestoreService.getMemories(ctx.userId);
+            const mems = await personalMemoryService.expandMemories(ctx.userId, {
+              query: typeof args.query === 'string' ? args.query : undefined,
+              memoryId: typeof args.memoryId === 'string' ? args.memoryId : undefined,
+              includeDeprecated: String(args.filter || '').toLowerCase() === 'all'
+            });
             return { success: true, data: mems };
           }
           return { success: false, error: `Unknown entityType '${entity}'` };

@@ -151,7 +151,9 @@ export const UpdateMemorySchema = z.object({
   key: z.string().trim().min(1).max(100).optional(),
   category: z.enum(['preference', 'fact', 'project', 'goal', 'instruction']).optional(),
   content: z.string().trim().min(1).max(5000).optional(),
-  confidence: z.number().min(0).max(1).optional()
+  confidence: z.number().min(0).max(1).optional(),
+  status: z.enum(['active', 'deprecated', 'archived']).optional(),
+  missedCues: z.number().int().min(0).max(1000).optional()
 });
 
 // Knowledge Base Schemas

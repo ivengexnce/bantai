@@ -5,7 +5,7 @@ import { mongoUserService } from '../services/database/mongo.service';
 import { signToken, signMfaChallengeToken, verifyToken, revokeToken } from '../utils/jwt';
 import { AuthenticatedRequest, validateCsrfForCookieRequest } from '../middleware/auth.middleware';
 import { config } from '../config/env';
-import { sendInternalError } from '../utils/security';
+import { sanitizeForLog, sendInternalError } from '../utils/security';
 import { SESSION_COOKIE_NAME, clearAuthCookies, parseCookies, setAuthCookies } from '../utils/cookies';
 import { mailerService } from '../services/mail/mailer.service';
 import { learningService } from '../services/learning/learning.service';
@@ -328,7 +328,7 @@ export class AuthController {
           await mailerService.sendPasswordResetEmail(parsed.data.email.trim().toLowerCase(), rawToken, 15);
         } catch (mailErr) {
           // Log sanitized error without leaking email existence externally
-          console.error('[AuthController.forgotPassword] Delivery error:', (mailErr as Error).message);
+          console.error('[AuthController.forgotPassword] Delivery error:', sanitizeForLog(mailErr));
         }
       }
 

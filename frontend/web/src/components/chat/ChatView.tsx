@@ -182,11 +182,19 @@ export function ChatView() {
   const speakText = useCallback((text: string) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
-    const cleaned = text.replace(/```[\s\S]*?```/g, 'Code example included.').replace(/[*_#`]/g, '');
+    const cleaned = text
+      .replace(/```[\s\S]*?```/g, ' Code example included. ')
+      .replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1')
+      .replace(/[*_#`>]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!cleaned) return;
     const utterance = new SpeechSynthesisUtterance(cleaned);
-    utterance.rate = 1.05;
+    const langPref = user?.preferences?.language || 'hinglish';
+    utterance.lang = langPref === 'hindi' ? 'hi-IN' : langPref === 'english' ? 'en-US' : 'en-IN';
+    utterance.rate = user?.preferences?.voiceSpeed ?? 1.05;
     window.speechSynthesis.speak(utterance);
-  }, []);
+  }, [user?.preferences?.language, user?.preferences?.voiceSpeed]);
 
   // Frame-rate independent typewriter reveal synchronized with selected model speed
   useEffect(() => {

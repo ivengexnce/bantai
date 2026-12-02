@@ -5,7 +5,7 @@
  * verifies HTTP security headers, scans built client bundles for exposed secrets,
  * and drives real headless Chrome over CDP across desktop, tablet, and mobile viewports.
  */
-import { execSync, spawn } from 'child_process';
+import { execFileSync, execSync, spawn } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
@@ -456,17 +456,22 @@ async function run() {
   } finally {
     for (const p of procs) {
       try {
-        p.kill('SIGKILL');
+        if (process.platform === 'win32' && p.pid) {
+          execFileSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { stdio: 'ignore' });
+        } else {
+          p.kill('SIGKILL');
+        }
       } catch {
         // ignore
       }
     }
-    try {
-      fs.rmSync(tempDataDir, { recursive: true, force: true });
-      fs.rmSync(chromeUserDir, { recursive: true, force: true });
-      fs.rmSync(e2eDistAbs, { recursive: true, force: true });
-    } catch {
-      // ignore
+    await sleep(250);
+    for (const dir of [tempDataDir, chromeUserDir, e2eDistAbs]) {
+      try {
+        fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 150 });
+      } catch {
+        // ignore
+      }
     }
   }
 }

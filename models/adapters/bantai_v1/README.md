@@ -3,11 +3,9 @@ base_model: Qwen/Qwen2.5-3B-Instruct
 library_name: peft
 pipeline_tag: text-generation
 tags:
-  - bantai
-  - lora
-  - qlora
-  - qwen2.5
-  - bilingual
+- base_model:adapter:Qwen/Qwen2.5-3B-Instruct
+- lora
+- transformers
 license: apache-2.0
 ---
 
@@ -24,3 +22,6 @@ Local-first 4-bit NF4 QLoRA adapter trained with Hugging Face `peft` and `bitsan
 - **Adapter Pass Rate:** `6/6` (`100.0%`) vs Untuned Base `Qwen/Qwen2.5-3B-Instruct`: `3/6` (`50.0%`)
 - **Slang-Free Rate:** `100.0%`
 - **Categories Verified:** Reasoning & Math, Coding & Tech, Bilingual Hinglish Clarity, Identity & Clean Tone (zero third-party attribution leakage), Grounded RAG Honesty, Safety & Integrity
+### Framework versions
+
+- PEFT 0.22.0

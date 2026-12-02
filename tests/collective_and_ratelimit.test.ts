@@ -6,6 +6,8 @@ import { personalMemoryService } from '../backend/src/services/memory/memory.ser
 import { firebaseFirestoreService } from '../backend/src/services/database/firebase.service';
 import { ragService } from '../backend/src/services/rag/rag.service';
 import { chatConcurrencyGuard, chatRateLimiter } from '../backend/src/middleware/rate-limit.middleware';
+import { toolRegistryService } from '../backend/src/services/agent/tool_registry.service';
+import { TOOL_NAMES } from '@bantai/shared';
 
 async function signup(prefix: string) {
   const unique = `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -117,6 +119,63 @@ describe('Collective Skill Pool, Progressive Memory Hydration & Redis/User Rate 
     expect(compactContext).toContain('PostgreSQL');
     expect(compactContext).not.toContain('MongoDB');
     expect(compactContext.length).toBeLessThanOrEqual(260);
+  });
+
+  test('MSG Hinglish extraction, component isolation, missedCues archival, and active tool hydration', async () => {
+    const user = await signup('msg_v2');
+
+    // Hinglish extraction + component-scoped projects must NOT falsely deprecate each other
+    const b1 = await personalMemoryService.extractAndStoreMemories(
+      user.userId,
+      'My project is BANTAI backend built with Node and Redis',
+      'c_1'
+    );
+    const b2 = await personalMemoryService.extractAndStoreMemories(
+      user.userId,
+      'My project is BANTAI mobile app built with React Native',
+      'c_2'
+    );
+    const h1 = await personalMemoryService.extractAndStoreMemories(
+      user.userId,
+      'Yaad rakhna never use var in TypeScript modules',
+      'c_3'
+    );
+    expect(b1.length).toBeGreaterThanOrEqual(1);
+    expect(b2.length).toBeGreaterThanOrEqual(1);
+    expect(h1.length).toBeGreaterThanOrEqual(1);
+
+    const activeAfterProjects = (await firebaseFirestoreService.getMemories(user.userId)).filter(
+      m => !m.status || m.status === 'active'
+    );
+    expect(activeAfterProjects.some(m => m.content.includes('backend'))).toBe(true);
+    expect(activeAfterProjects.some(m => m.content.includes('mobile app'))).toBe(true);
+    expect(activeAfterProjects.some(m => m.category === 'instruction')).toBe(true);
+
+    // Missed-cue decay: surface a low-confidence preference, ignore it on unrelated query -> auto-archives < 0.25
+    const weakMem = await personalMemoryService.addMemory(
+      user.userId,
+      'weak_pref',
+      'preference',
+      'Always use vintage serif fonts in invoices',
+      0.26
+    );
+    await personalMemoryService.getFormattedMemoryContext(user.userId, 'vintage serif fonts');
+    await personalMemoryService.getFormattedMemoryContext(user.userId, 'docker compose container security');
+
+    const reloaded = (await firebaseFirestoreService.getMemories(user.userId)).find(m => m.id === weakMem.id);
+    expect(reloaded?.missedCues).toBeGreaterThanOrEqual(1);
+    expect(reloaded?.status).toBe('archived');
+
+    // Tool database_retrieval excludes archived/deprecated by default & expands relevant active notes
+    const toolRes = await toolRegistryService.executeTool(
+      TOOL_NAMES.DATABASE_RETRIEVAL,
+      { entityType: 'memories', query: 'BANTAI backend Redis' },
+      { userId: user.userId }
+    );
+    expect(toolRes.success).toBe(true);
+    const items = toolRes.data as Array<{ id: string; content: string }>;
+    expect(items.some(m => m.id === weakMem.id)).toBe(false);
+    expect(items[0].content).toContain('backend');
   });
 
   test('chatConcurrencyGuard caps parallel streams per user and releases slots after completion', async () => {

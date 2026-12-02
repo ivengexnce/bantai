@@ -356,6 +356,16 @@ class ApiClient {
     });
   }
 
+  async updateMemory(
+    id: string,
+    updates: Partial<Pick<FirestoreMemory, 'key' | 'category' | 'content' | 'confidence' | 'status' | 'missedCues'>>
+  ): Promise<FirestoreMemory> {
+    return await this.request<FirestoreMemory>(`/assistant/memory/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates)
+    });
+  }
+
   async deleteMemory(id: string): Promise<boolean> {
     const res = await fetch(`${API_BASE}/assistant/memory/${id}`, {
       method: 'DELETE',

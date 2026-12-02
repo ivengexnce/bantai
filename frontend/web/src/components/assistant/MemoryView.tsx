@@ -14,7 +14,8 @@ import {
   AlertCircle,
   FileText,
   Upload,
-  CheckCircle2
+  CheckCircle2,
+  RotateCcw
 } from 'lucide-react';
 
 const CATEGORY_COLORS: Record<MemoryCategory, { bg: string; text: string; border: string }> = {
@@ -28,6 +29,7 @@ const CATEGORY_COLORS: Record<MemoryCategory, { bg: string; text: string; border
 export function MemoryView() {
   const [memories, setMemories] = useState<FirestoreMemory[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'active' | 'history'>('active');
   const [newContent, setNewContent] = useState('');
   const [newCategory, setNewCategory] = useState<MemoryCategory>('preference');
   const [isAdding, setIsAdding] = useState(false);
@@ -136,11 +138,33 @@ export function MemoryView() {
     }
   };
 
-  const filtered = memories.filter(
-    m =>
-      m.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      m.category.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const handleRestore = async (id: string) => {
+    setErrorMsg(null);
+    try {
+      const updated = await api.updateMemory(id, {
+        status: 'active',
+        missedCues: 0,
+        confidence: 0.95
+      });
+      setMemories(prev => prev.map(m => (m.id === id ? updated : m)));
+    } catch (err) {
+      setErrorMsg((err as Error).message || 'Failed to restore note.');
+    }
+  };
+
+  const activeCount = memories.filter(m => !m.status || m.status === 'active').length;
+  const historyCount = memories.length - activeCount;
+
+  const filtered = memories.filter(m => {
+    const isActive = !m.status || m.status === 'active';
+    if (statusFilter === 'active' && !isActive) return false;
+    if (statusFilter === 'history' && isActive) return false;
+    const q = searchQuery.toLowerCase();
+    return (
+      m.content.toLowerCase().includes(q) ||
+      m.category.toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="flex-1 flex flex-col h-full bg-[#0a0a0f] asphalt-grain text-[#f4f1ea] p-4 sm:p-6 overflow-y-auto">
@@ -160,7 +184,32 @@ export function MemoryView() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="relative w-full sm:w-64">
+            <div className="inline-flex rounded-xl bg-[#11121a] border border-[#f4f1ea]/12 p-0.5 text-[11px] font-mono">
+              <button
+                type="button"
+                onClick={() => setStatusFilter('active')}
+                className={`px-2.5 py-1.5 rounded-lg transition-colors ${
+                  statusFilter === 'active'
+                    ? 'bg-[#f0b232] text-[#0a0a0f] font-bold'
+                    : 'text-[#a3a8b8] hover:text-[#f4f1ea]'
+                }`}
+              >
+                Active ({activeCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('history')}
+                className={`px-2.5 py-1.5 rounded-lg transition-colors ${
+                  statusFilter === 'history'
+                    ? 'bg-[#f0b232] text-[#0a0a0f] font-bold'
+                    : 'text-[#a3a8b8] hover:text-[#f4f1ea]'
+                }`}
+              >
+                Superseded ({historyCount})
+              </button>
+            </div>
+
+            <div className="relative w-full sm:w-56">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6c7388]" />
               <input
                 type="text"
@@ -278,20 +327,40 @@ export function MemoryView() {
                   className="p-4 rounded-2xl surface-raised flex flex-col justify-between group hover:border-[#f0b232]/35 transition-all space-y-3"
                 >
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span
-                        className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-semibold uppercase border ${catColor.bg} ${catColor.text} ${catColor.border}`}
-                      >
-                        {item.category}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(item.id)}
-                        className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 p-1 rounded hover:bg-[#ef4444]/15 text-[#fca5a5] transition-all"
-                        aria-label="Delete memory record"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-semibold uppercase border ${catColor.bg} ${catColor.text} ${catColor.border}`}
+                        >
+                          {item.category}
+                        </span>
+                        {item.status && item.status !== 'active' && (
+                          <span className="px-2 py-0.5 rounded-full font-mono text-[10px] uppercase bg-[#f4f1ea]/8 text-[#a3a8b8] border border-[#f4f1ea]/12">
+                            {item.status === 'deprecated' ? 'Superseded' : 'Archived'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        {item.status && item.status !== 'active' && (
+                          <button
+                            type="button"
+                            onClick={() => handleRestore(item.id)}
+                            className="p-1 rounded hover:bg-[#10b981]/15 text-[#10b981] transition-all"
+                            aria-label="Restore memory record"
+                            title="Restore to active memory"
+                          >
+                            <RotateCcw size={13} />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(item.id)}
+                          className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 p-1 rounded hover:bg-[#ef4444]/15 text-[#fca5a5] transition-all"
+                          aria-label="Delete memory record"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </div>
 
                     <p className="text-xs text-[#ebe7de] leading-relaxed line-clamp-4">
@@ -299,9 +368,14 @@ export function MemoryView() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#6c7388] pt-2 border-t border-[#f4f1ea]/6">
-                    <Clock size={11} />
-                    <span>{new Date(item.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                  <div className="flex items-center justify-between gap-1.5 text-[10px] font-mono text-[#6c7388] pt-2 border-t border-[#f4f1ea]/6">
+                    <span className="flex items-center gap-1.5">
+                      <Clock size={11} />
+                      <span>{new Date(item.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                    </span>
+                    <span className="text-[#8e95aa]">
+                      {Math.round((item.confidence ?? 1) * Math.pow(0.95, item.missedCues || 0) * 100)}% conf
+                    </span>
                   </div>
                 </motion.div>
               );
