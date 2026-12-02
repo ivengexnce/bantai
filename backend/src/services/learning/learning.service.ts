@@ -3,6 +3,7 @@ import { mongoUserService } from '../database/mongo.service';
 import fs from 'fs';
 import path from 'path';
 import { config } from '../../config/env';
+import { writeTextAtomic } from '../../utils/atomic_fs';
 
 export interface TrainingExample {
   id: string;
@@ -224,18 +225,7 @@ export class LearningService {
     }
 
     const payload = retained.length > 0 ? retained.join('\n') + '\n' : '';
-    const tmp = `${bufferFile}.tmp.${process.pid}.${Date.now()}`;
-    fs.writeFileSync(tmp, payload, { encoding: 'utf8', mode: 0o600 });
-    try {
-      fs.renameSync(tmp, bufferFile);
-    } catch {
-      fs.writeFileSync(bufferFile, payload, { encoding: 'utf8', mode: 0o600 });
-      try {
-        fs.unlinkSync(tmp);
-      } catch {
-        // ignore
-      }
-    }
+    writeTextAtomic(bufferFile, payload);
 
     return removed;
   }

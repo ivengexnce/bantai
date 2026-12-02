@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { config } from '../../config/env';
 import { MinimalRedisClient } from './redis_client';
+import { writeJsonAtomic } from '../../utils/atomic_fs';
 
 interface StoredRecord {
   value: unknown;
@@ -69,28 +70,11 @@ export class StateStoreService {
   private persistToDisk(): void {
     try {
       this.pruneExpired();
-      const dir = path.dirname(this.filePath);
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-      }
       const obj: Record<string, StoredRecord> = {};
       for (const [k, v] of this.records.entries()) {
         obj[k] = v;
       }
-      const payload = JSON.stringify(obj, null, 2);
-      const tmp = `${this.filePath}.tmp.${process.pid}.${Date.now()}`;
-      fs.writeFileSync(tmp, payload, { encoding: 'utf8', mode: 0o600 });
-      try {
-        fs.renameSync(tmp, this.filePath);
-      } catch {
-        // Fallback when Windows briefly holds a handle during concurrent test sweeps
-        fs.writeFileSync(this.filePath, payload, { encoding: 'utf8', mode: 0o600 });
-        try {
-          fs.unlinkSync(tmp);
-        } catch {
-          // ignore
-        }
-      }
+      writeJsonAtomic(this.filePath, obj);
       try {
         this.loadedFileStamp = this.getFileStamp();
       } catch {

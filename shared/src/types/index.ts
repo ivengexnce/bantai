@@ -123,6 +123,7 @@ export interface FirestoreMessage {
   toolCalls?: ToolCallExecution[];
   attachments?: Attachment[];
   feedback?: MessageFeedback;
+  usedPrivateContext?: boolean;
   tokensPrompt?: number;
   tokensCompletion?: number;
   totalTokens?: number;
@@ -192,8 +193,23 @@ export interface FirestoreMemory {
   key: string;
   category: MemoryCategory;
   content: string;
+  summary?: string;
+  status?: 'active' | 'deprecated' | 'archived';
+  supersededBy?: string;
+  missedCues?: number;
+  lastReferencedAt?: string;
   confidence: number; // 0.0 - 1.0
   sourceConversationId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SharedSkillEntry {
+  id: string;
+  canonicalQuery: string;
+  guidance: string;
+  qualityScore: number;
+  feedbackCount: number;
   createdAt: string;
   updatedAt: string;
 }

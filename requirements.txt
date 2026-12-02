@@ -1,0 +1,5 @@
+# BANTAI Root Python Requirements (delegates to training/requirements.txt)
+# One-go GPU setup:
+#   python -m venv .venv && .\.venv\Scripts\Activate.ps1
+#   pip install -r requirements.txt
+-r training/requirements.txt

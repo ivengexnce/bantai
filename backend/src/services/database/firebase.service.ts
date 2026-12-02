@@ -14,6 +14,17 @@ import path from 'path';
 import { initializeApp, getApps, App, cert, ServiceAccount } from 'firebase-admin/app';
 import { getFirestore, Firestore, QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { config } from '../../config/env';
+import { writeJsonAtomic } from '../../utils/atomic_fs';
+
+type FirestoreLocalCollection =
+  | 'conversations'
+  | 'messages'
+  | 'tasks'
+  | 'reminders'
+  | 'memories'
+  | 'calendar'
+  | 'emails'
+  | 'knowledge';
 
 /**
  * Firebase Firestore Service â€” Conversations, Messages, Tasks, Reminders,
@@ -145,42 +156,49 @@ export class FirebaseFirestoreService {
     }
   }
 
-  private writeCounter = 0;
+  private persist(...dirtyCollections: FirestoreLocalCollection[]) {
+    const dirty = dirtyCollections.length > 0
+      ? new Set<FirestoreLocalCollection>(dirtyCollections)
+      : new Set<FirestoreLocalCollection>([
+          'conversations',
+          'messages',
+          'tasks',
+          'reminders',
+          'memories',
+          'calendar',
+          'emails',
+          'knowledge'
+        ]);
 
-  private writeJsonAtomic(filename: string, payload: unknown) {
-    const filePath = path.join(this.storageDir, filename);
-    const json = JSON.stringify(payload, null, 2);
-    const tmpPath = `${filePath}.tmp.${process.pid}.${++this.writeCounter}`;
-    fs.writeFileSync(tmpPath, json, { encoding: 'utf8', mode: 0o600 });
     try {
-      fs.renameSync(tmpPath, filePath);
-    } catch {
-      // Windows fallback if an indexer briefly holds a lock on the target JSON
-      fs.writeFileSync(filePath, json, { encoding: 'utf8', mode: 0o600 });
-      try {
-        fs.unlinkSync(tmpPath);
-      } catch {
-        // ignore
+      if (dirty.has('conversations')) {
+        writeJsonAtomic(path.join(this.storageDir, 'conversations.json'), Array.from(this.conversations.values()));
       }
-    }
-  }
-
-  private persist() {
-    try {
-      this.writeJsonAtomic('conversations.json', Array.from(this.conversations.values()));
-
-      const allMsgs: FirestoreMessage[] = [];
-      for (const arr of this.messages.values()) {
-        allMsgs.push(...arr);
+      if (dirty.has('messages')) {
+        const allMsgs: FirestoreMessage[] = [];
+        for (const arr of this.messages.values()) {
+          allMsgs.push(...arr);
+        }
+        writeJsonAtomic(path.join(this.storageDir, 'messages.json'), allMsgs);
       }
-      this.writeJsonAtomic('messages.json', allMsgs);
-
-      this.writeJsonAtomic('tasks.json', Array.from(this.tasks.values()));
-      this.writeJsonAtomic('reminders.json', Array.from(this.reminders.values()));
-      this.writeJsonAtomic('memories.json', Array.from(this.memories.values()));
-      this.writeJsonAtomic('calendar.json', Array.from(this.calendarEvents.values()));
-      this.writeJsonAtomic('emails.json', Array.from(this.emailDrafts.values()));
-      this.writeJsonAtomic('knowledge.json', Array.from(this.knowledgeDocs.values()));
+      if (dirty.has('tasks')) {
+        writeJsonAtomic(path.join(this.storageDir, 'tasks.json'), Array.from(this.tasks.values()));
+      }
+      if (dirty.has('reminders')) {
+        writeJsonAtomic(path.join(this.storageDir, 'reminders.json'), Array.from(this.reminders.values()));
+      }
+      if (dirty.has('memories')) {
+        writeJsonAtomic(path.join(this.storageDir, 'memories.json'), Array.from(this.memories.values()));
+      }
+      if (dirty.has('calendar')) {
+        writeJsonAtomic(path.join(this.storageDir, 'calendar.json'), Array.from(this.calendarEvents.values()));
+      }
+      if (dirty.has('emails')) {
+        writeJsonAtomic(path.join(this.storageDir, 'emails.json'), Array.from(this.emailDrafts.values()));
+      }
+      if (dirty.has('knowledge')) {
+        writeJsonAtomic(path.join(this.storageDir, 'knowledge.json'), Array.from(this.knowledgeDocs.values()));
+      }
     } catch (err) {
       console.error('[FirebaseService] Persist error:', err);
     }
@@ -227,7 +245,7 @@ export class FirebaseFirestoreService {
     }
     this.conversations.set(conv.id, conv);
     this.messages.set(conv.id, []);
-    this.persist();
+    this.persist('conversations', 'messages');
     return conv;
   }
 
@@ -280,7 +298,7 @@ export class FirebaseFirestoreService {
       }
     }
     this.conversations.set(conversationId, updated);
-    this.persist();
+    this.persist('conversations');
     return updated;
   }
 
@@ -304,7 +322,7 @@ export class FirebaseFirestoreService {
     }
     this.conversations.delete(conversationId);
     this.messages.delete(conversationId);
-    this.persist();
+    this.persist('conversations', 'messages');
     return true;
   }
 
@@ -335,7 +353,7 @@ export class FirebaseFirestoreService {
     conv.updatedAt = msg.createdAt;
     this.conversations.set(conv.id, conv);
 
-    this.persist();
+    this.persist('messages', 'conversations');
     return msg;
   }
 
@@ -379,7 +397,7 @@ export class FirebaseFirestoreService {
       const msg = msgList.find(m => m.id === messageId && m.userId === userId);
       if (msg) {
         msg.feedback = feedback;
-        this.persist();
+        this.persist('messages');
         return true;
       }
     }
@@ -389,7 +407,12 @@ export class FirebaseFirestoreService {
   async getMessageFeedbackContext(
     userId: string,
     messageId: string
-  ): Promise<{ userQuery: string; assistantResponse: string; personalityMode: FirestoreMessage['personalityMode'] } | null> {
+  ): Promise<{
+    userQuery: string;
+    assistantResponse: string;
+    personalityMode: FirestoreMessage['personalityMode'];
+    usedPrivateContext?: boolean;
+  } | null> {
     for (const [convId, msgList] of this.messages.entries()) {
       const idx = msgList.findIndex(m => m.id === messageId && m.userId === userId);
       if (idx !== -1) {
@@ -400,7 +423,8 @@ export class FirebaseFirestoreService {
           return {
             userQuery: prevUser.content,
             assistantResponse: targetMsg.content,
-            personalityMode: targetMsg.personalityMode || conv?.personalityMode || 'balanced'
+            personalityMode: targetMsg.personalityMode || conv?.personalityMode || 'balanced',
+            usedPrivateContext: targetMsg.usedPrivateContext
           };
         }
       }
@@ -418,7 +442,8 @@ export class FirebaseFirestoreService {
           return {
             userQuery: prevUser.content,
             assistantResponse: target.content,
-            personalityMode: target.personalityMode || 'balanced'
+            personalityMode: target.personalityMode || 'balanced',
+            usedPrivateContext: target.usedPrivateContext
           };
         }
       } catch {
@@ -438,7 +463,7 @@ export class FirebaseFirestoreService {
       }
     }
     this.tasks.set(task.id, task);
-    this.persist();
+    this.persist('tasks');
     return task;
   }
 
@@ -478,7 +503,7 @@ export class FirebaseFirestoreService {
     }
 
     this.tasks.set(taskId, updated);
-    this.persist();
+    this.persist('tasks');
     return updated;
   }
 
@@ -495,7 +520,7 @@ export class FirebaseFirestoreService {
     }
 
     this.tasks.delete(taskId);
-    this.persist();
+    this.persist('tasks');
     return true;
   }
 
@@ -509,7 +534,7 @@ export class FirebaseFirestoreService {
       }
     }
     this.reminders.set(reminder.id, reminder);
-    this.persist();
+    this.persist('reminders');
     return reminder;
   }
 
@@ -544,7 +569,7 @@ export class FirebaseFirestoreService {
       }
     }
     this.reminders.set(reminderId, updated);
-    this.persist();
+    this.persist('reminders');
     return updated;
   }
 
@@ -561,7 +586,7 @@ export class FirebaseFirestoreService {
     }
 
     this.reminders.delete(reminderId);
-    this.persist();
+    this.persist('reminders');
     return true;
   }
 
@@ -575,7 +600,7 @@ export class FirebaseFirestoreService {
       }
     }
     this.memories.set(mem.id, mem);
-    this.persist();
+    this.persist('memories');
     return mem;
   }
 
@@ -610,7 +635,7 @@ export class FirebaseFirestoreService {
       }
     }
     this.memories.set(memoryId, updated);
-    this.persist();
+    this.persist('memories');
     return updated;
   }
 
@@ -627,7 +652,7 @@ export class FirebaseFirestoreService {
     }
 
     this.memories.delete(memoryId);
-    this.persist();
+    this.persist('memories');
     return true;
   }
 
@@ -649,7 +674,7 @@ export class FirebaseFirestoreService {
         count++;
       }
     }
-    this.persist();
+    this.persist('memories');
     return count;
   }
 
@@ -675,7 +700,7 @@ export class FirebaseFirestoreService {
       }
     }
     this.calendarEvents.set(event.id, event);
-    this.persist();
+    this.persist('calendar');
     return event;
   }
 
@@ -686,7 +711,7 @@ export class FirebaseFirestoreService {
 
   async createEmailDraft(draft: FirestoreEmailDraft): Promise<FirestoreEmailDraft> {
     this.emailDrafts.set(draft.id, draft);
-    this.persist();
+    this.persist('emails');
     return draft;
   }
 
@@ -697,7 +722,7 @@ export class FirebaseFirestoreService {
     const safeUpdates = this.stripImmutableFields(updates);
     const updated = { ...draft, ...safeUpdates, updatedAt: new Date().toISOString() };
     this.emailDrafts.set(draftId, updated);
-    this.persist();
+    this.persist('emails');
     return updated;
   }
 
@@ -723,7 +748,7 @@ export class FirebaseFirestoreService {
       }
     }
     this.knowledgeDocs.set(doc.id, doc);
-    this.persist();
+    this.persist('knowledge');
     return doc;
   }
 

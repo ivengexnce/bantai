@@ -2,6 +2,9 @@ import { FirestoreKnowledgeDoc, MULTILINGUAL_EMBEDDING_CONFIG } from '@bantai/sh
 import fs from 'fs';
 import path from 'path';
 import { config } from '../../config/env';
+import { writeTextAtomic } from '../../utils/atomic_fs';
+
+export const SHARED_SKILL_PARTITION = '__bantai_collective_skills__';
 
 interface VectorChunk {
   id: string;
@@ -132,31 +135,11 @@ export class RagService {
   }
 
   private persistVectors() {
-    const payload = JSON.stringify(this.chunks);
-    const writeTask = () => {
-      try {
-        const dir = path.dirname(this.vectorStorePath);
-        if (!fs.existsSync(dir)) {
-          fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-        }
-        const tmp = `${this.vectorStorePath}.tmp.${process.pid}.${Date.now()}`;
-        fs.writeFileSync(tmp, payload, { encoding: 'utf8', mode: 0o600 });
-        try {
-          fs.renameSync(tmp, this.vectorStorePath);
-        } catch {
-          fs.writeFileSync(this.vectorStorePath, payload, { encoding: 'utf8', mode: 0o600 });
-          try {
-            fs.unlinkSync(tmp);
-          } catch {
-            // ignore
-          }
-        }
-      } catch (err) {
-        console.error('[RagService] Save error:', err);
-      }
-    };
-
-    writeTask();
+    try {
+      writeTextAtomic(this.vectorStorePath, JSON.stringify(this.chunks));
+    } catch (err) {
+      console.error('[RagService] Save error:', err);
+    }
     this.persistChain = this.persistChain.then(() => undefined).catch(() => undefined);
   }
 
@@ -290,6 +273,41 @@ export class RagService {
   }
 
   /**
+   * Index or update a sanitized collective skill entry inside the isolated system skill partition.
+   */
+  public upsertSystemSkillChunk(skillId: string, canonicalText: string, title = 'collective_skill'): void {
+    const chunkId = `skill_${skillId}`;
+    this.chunks = this.chunks.filter(c => !(c.userId === SHARED_SKILL_PARTITION && c.id === chunkId));
+    this.chunks.push({
+      id: chunkId,
+      userId: SHARED_SKILL_PARTITION,
+      documentId: skillId,
+      filename: title,
+      text: canonicalText,
+      embedding: this.computeEmbedding(canonicalText),
+      tokens: this.tokenize(canonicalText),
+      crossScriptTokens: this.tokenizeCrossScript(canonicalText)
+    });
+    this.persistVectors();
+  }
+
+  public purgeSystemSkillChunk(skillId: string): number {
+    const chunkId = `skill_${skillId}`;
+    const before = this.chunks.length;
+    this.chunks = this.chunks.filter(c => !(c.userId === SHARED_SKILL_PARTITION && c.id === chunkId));
+    const removed = before - this.chunks.length;
+    if (removed > 0) this.persistVectors();
+    return removed;
+  }
+
+  /**
+   * Searches only the isolated collective-skill partition (never any real user's private documents).
+   */
+  public async searchCollectiveSkills(query: string, topK = 2) {
+    return this.searchRelevant(SHARED_SKILL_PARTITION, query, topK);
+  }
+
+  /**
    * Hybrid BM25 + Cosine semantic retrieval strictly scoped to `userId`
    */
   async searchRelevant(
@@ -311,37 +329,48 @@ export class RagService {
     const queryVec = this.computeEmbedding(query);
     const queryTokens = Array.from(new Set(this.tokenize(query)));
     const queryCanonicalTokens = Array.from(new Set(this.tokenizeCrossScript(query)));
+    const queryTokenSet = new Set(queryTokens);
 
-    const docTokensList = userChunks.map(c => (c.tokens && c.tokens.length > 0 ? c.tokens : this.tokenize(c.text)));
-    const docCrossList = userChunks.map(c => (c.crossScriptTokens && c.crossScriptTokens.length > 0 ? c.crossScriptTokens : this.tokenizeCrossScript(c.text)));
-    const avgDocLen =
-      docTokensList.reduce((acc, toks) => acc + toks.length, 0) / Math.max(1, docTokensList.length);
-
+    const docTfMaps: Array<Map<string, number>> = [];
+    const docTokenLengths: number[] = [];
+    const docCrossSets: Array<Set<string>> = [];
     const dfMap = new Map<string, number>();
-    for (const qTok of queryTokens) {
-      let df = 0;
-      for (const toks of docTokensList) {
-        if (toks.includes(qTok)) df++;
+
+    let totalLen = 0;
+    for (const c of userChunks) {
+      const toks = c.tokens && c.tokens.length > 0 ? c.tokens : this.tokenize(c.text);
+      const cross = c.crossScriptTokens && c.crossScriptTokens.length > 0
+        ? c.crossScriptTokens
+        : this.tokenizeCrossScript(c.text);
+      docTokenLengths.push(toks.length);
+      totalLen += toks.length;
+      docCrossSets.push(new Set(cross));
+
+      const tfMap = new Map<string, number>();
+      for (const t of toks) {
+        tfMap.set(t, (tfMap.get(t) || 0) + 1);
       }
-      dfMap.set(qTok, df);
+      docTfMaps.push(tfMap);
+
+      for (const qTok of queryTokenSet) {
+        if (tfMap.has(qTok)) {
+          dfMap.set(qTok, (dfMap.get(qTok) || 0) + 1);
+        }
+      }
     }
 
+    const avgDocLen = totalLen / Math.max(1, userChunks.length);
     const k1 = 1.5;
     const b = 0.75;
     const N = userChunks.length;
 
     const rawScored = userChunks.map((c, idx) => {
-      const toks = docTokensList[idx];
-      const crossSet = new Set(docCrossList[idx]);
-      const dl = Math.max(1, toks.length);
+      const tfMap = docTfMaps[idx];
+      const crossSet = docCrossSets[idx];
+      const dl = Math.max(1, docTokenLengths[idx]);
       let bm25 = 0;
 
       if (queryTokens.length > 0) {
-        const tfMap = new Map<string, number>();
-        for (const t of toks) {
-          tfMap.set(t, (tfMap.get(t) || 0) + 1);
-        }
-
         for (const qTok of queryTokens) {
           const tf = tfMap.get(qTok) || 0;
           if (tf === 0) continue;

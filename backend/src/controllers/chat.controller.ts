@@ -8,6 +8,7 @@ import { personalMemoryService } from '../services/memory/memory.service';
 import { ragService } from '../services/rag/rag.service';
 import { sanitizeForLog, sendInternalError, sendResourceError } from '../utils/security';
 import { learningService } from '../services/learning/learning.service';
+import { collectiveSkillService } from '../services/learning/collective_skill.service';
 import {
   CreateConversationSchema,
   SendMessageRequestSchema,
@@ -102,7 +103,7 @@ export class ChatController {
         return res.status(404).json({ success: false, error: 'Message not found' });
       }
 
-      // Connect explicit opt-in feedback into PII-scrubbed LoRA training buffer
+      // Connect explicit opt-in feedback into PII-scrubbed LoRA training buffer & anonymized collective skill pool
       const fbCtx = await firebaseFirestoreService.getMessageFeedbackContext(req.user!.userId, messageId);
       if (fbCtx) {
         await learningService.recordTrainingExample(
@@ -113,6 +114,14 @@ export class ChatController {
           correctionText,
           fbCtx.personalityMode
         );
+        await collectiveSkillService.publishFromFeedback({
+          userId: req.user!.userId,
+          userQuery: fbCtx.userQuery,
+          assistantResponse: fbCtx.assistantResponse,
+          rating,
+          correction: correctionText,
+          usedPrivateContext: fbCtx.usedPrivateContext
+        });
       }
       return res.json({ success: true });
     } catch (err) {
@@ -166,18 +175,26 @@ export class ChatController {
       const userName = userProfile?.name || 'User';
       const userContext = `USER DISPLAY NAME: ${userName}`;
 
-      const memoryContext = await personalMemoryService.getFormattedMemoryContext(userId);
+      const memoryContext = await personalMemoryService.getFormattedMemoryContext(userId, content);
       const ragResults = await ragService.searchRelevant(userId, content, 2);
+      const collectiveGuidance = ragResults.length === 0
+        ? await collectiveSkillService.findRelevantGuidance(content, 2, 700)
+        : '';
+
       let contextAdditions = `${userContext}\n\n${memoryContext || ''}`.trim();
 
       if (ragResults.length > 0) {
         const ragContext = `RELEVANT KNOWLEDGE BASE PASSAGES:\n` +
-          ragResults.map(r => `- ${r.chunk.text}`).join('\n');
+          ragResults.map(r => `- ${r.chunk.text.slice(0, 500)}`).join('\n');
         contextAdditions = `${contextAdditions}\n\n${ragContext}`;
       }
+      if (collectiveGuidance) {
+        contextAdditions = `${contextAdditions}\n\n${collectiveGuidance}`;
+      }
 
-      // Fetch history messages
-      const history = await firebaseFirestoreService.getMessages(userId, conversationId);
+      // Fetch history messages and apply sliding-window token budget (~2250 tokens max) for 3B/7B speed
+      const fullHistory = await firebaseFirestoreService.getMessages(userId, conversationId);
+      const history = trimHistoryToBudget(fullHistory, 9000);
 
       // 3. Setup Server-Sent Events headers
       let clientDisconnected = false;
@@ -226,6 +243,7 @@ export class ChatController {
         content: assistantContent,
         personalityMode: activeMode,
         modelUsed: activeModel,
+        usedPrivateContext: Boolean(memoryContext || ragResults.length > 0),
         ...(toolCallsArr.length > 0 ? { toolCalls: toolCallsArr } : {}),
         createdAt: new Date().toISOString()
       };
@@ -252,3 +270,25 @@ export class ChatController {
 }
 
 export const chatController = new ChatController();
+
+/**
+ * Keeps the most recent messages within a strict character budget (~4 chars/token)
+ * so local 3B/7B models maintain fast TTFT and never blow small context windows.
+ */
+function trimHistoryToBudget(messages: FirestoreMessage[], maxChars: number): FirestoreMessage[] {
+  if (messages.length <= 2) return messages;
+  const selected: FirestoreMessage[] = [];
+  let usedChars = 0;
+
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const msg = messages[i];
+    const len = msg.content.length + 32;
+    if (selected.length > 0 && usedChars + len > maxChars) {
+      break;
+    }
+    selected.push(msg);
+    usedChars += len;
+  }
+
+  return selected.reverse();
+}

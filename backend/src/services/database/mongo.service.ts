@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { config } from '../../config/env';
 import { revokeUserTokensBefore } from '../../utils/jwt';
+import { writeJsonAtomic } from '../../utils/atomic_fs';
 
 /**
  * MongoDB Service — User Account & Profile Information ONLY.
@@ -46,24 +47,9 @@ export class MongoUserService {
     }
   }
 
-  private writeCounter = 0;
-
   private persistToDisk() {
     try {
-      const list = Array.from(this.users.values());
-      const json = JSON.stringify(list, null, 2);
-      const tmpFile = `${this.storageFile}.tmp.${process.pid}.${++this.writeCounter}`;
-      fs.writeFileSync(tmpFile, json, { encoding: 'utf8', mode: 0o600 });
-      try {
-        fs.renameSync(tmpFile, this.storageFile);
-      } catch {
-        fs.writeFileSync(this.storageFile, json, { encoding: 'utf8', mode: 0o600 });
-        try {
-          fs.unlinkSync(tmpFile);
-        } catch {
-          // ignore
-        }
-      }
+      writeJsonAtomic(this.storageFile, Array.from(this.users.values()));
     } catch (err) {
       console.error('[MongoService] Failed to persist user record:', err);
     }

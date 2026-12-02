@@ -10,28 +10,9 @@ import {
 import { config } from '../../config/env';
 import { stateStore } from '../state/state_store.service';
 import { learningService } from './learning.service';
+import { writeJsonAtomic } from '../../utils/atomic_fs';
 
 export const OLLAMA_MODEL_OVERRIDE_KEY = 'governance:active_ollama_target:';
-
-function writeJsonAtomic(filePath: string, payload: unknown): void {
-  const dir = path.dirname(filePath);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  }
-  const json = JSON.stringify(payload, null, 2);
-  const tmp = `${filePath}.tmp.${process.pid}.${Date.now()}`;
-  fs.writeFileSync(tmp, json, { encoding: 'utf8', mode: 0o600 });
-  try {
-    fs.renameSync(tmp, filePath);
-  } catch {
-    fs.writeFileSync(filePath, json, { encoding: 'utf8', mode: 0o600 });
-    try {
-      fs.unlinkSync(tmp);
-    } catch {
-      // ignore cleanup error
-    }
-  }
-}
 
 /**
  * Closed-loop LoRA / Ollama Model Governance Service.

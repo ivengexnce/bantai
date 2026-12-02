@@ -32,7 +32,7 @@ export class AssistantController {
       const tasks = await firebaseFirestoreService.getTasks(req.user!.userId);
       return res.json({ success: true, data: tasks });
     } catch (err) {
-      return res.status(500).json({ success: false, error: (err as Error).message });
+      return sendInternalError(res, 'AssistantController.getTasks', err);
     }
   }
 
@@ -62,7 +62,7 @@ export class AssistantController {
       const created = await firebaseFirestoreService.createTask(task);
       return res.status(201).json({ success: true, data: created });
     } catch (err) {
-      return res.status(500).json({ success: false, error: (err as Error).message });
+      return sendInternalError(res, 'AssistantController.createTask', err);
     }
   }
 
@@ -102,7 +102,7 @@ export class AssistantController {
       const rems = await firebaseFirestoreService.getReminders(req.user!.userId);
       return res.json({ success: true, data: rems });
     } catch (err) {
-      return res.status(500).json({ success: false, error: (err as Error).message });
+      return sendInternalError(res, 'AssistantController.getReminders', err);
     }
   }
 
@@ -128,7 +128,7 @@ export class AssistantController {
       const created = await firebaseFirestoreService.createReminder(reminder);
       return res.status(201).json({ success: true, data: created });
     } catch (err) {
-      return res.status(500).json({ success: false, error: (err as Error).message });
+      return sendInternalError(res, 'AssistantController.createReminder', err);
     }
   }
 
@@ -192,7 +192,7 @@ export class AssistantController {
       const list = await firebaseFirestoreService.getMemories(req.user!.userId);
       return res.json({ success: true, data: list });
     } catch (err) {
-      return res.status(500).json({ success: false, error: (err as Error).message });
+      return sendInternalError(res, 'AssistantController.getMemories', err);
     }
   }
 
@@ -212,7 +212,7 @@ export class AssistantController {
       );
       return res.status(201).json({ success: true, data: mem });
     } catch (err) {
-      return res.status(500).json({ success: false, error: (err as Error).message });
+      return sendInternalError(res, 'AssistantController.createMemory', err);
     }
   }
 

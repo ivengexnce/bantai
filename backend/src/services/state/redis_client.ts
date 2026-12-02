@@ -159,10 +159,41 @@ export class MinimalRedisClient {
   }
 
   async incrByWithTtl(key: string, delta: number, ttlSeconds: number): Promise<number> {
-    const [val] = await this.runPipeline([
+    const [val, currentTtl] = await this.runPipeline([
       ['INCRBY', key, String(delta)],
-      ['EXPIRE', key, String(Math.ceil(ttlSeconds))]
+      ['TTL', key]
     ]);
-    return typeof val === 'number' ? val : Number(val || 0);
+    const total = typeof val === 'number' ? val : Number(val || 0);
+    const ttlNum = typeof currentTtl === 'number' ? currentTtl : Number(currentTtl ?? -1);
+    if (ttlNum < 0) {
+      await this.runPipeline([['EXPIRE', key, String(Math.ceil(ttlSeconds))]]);
+    }
+    return total;
+  }
+
+  /**
+   * Fixed-window atomic counter returning both hit count and remaining TTL (ms).
+   */
+  async incrementWindow(key: string, windowMs: number): Promise<{ totalHits: number; ttlMs: number }> {
+    const windowSec = Math.max(1, Math.ceil(windowMs / 1000));
+    const [val, pttl] = await this.runPipeline([
+      ['INCR', key],
+      ['PTTL', key]
+    ]);
+    const totalHits = typeof val === 'number' ? val : Number(val || 1);
+    let ttlMs = typeof pttl === 'number' ? pttl : Number(pttl ?? -1);
+    if (ttlMs < 0) {
+      await this.runPipeline([['PEXPIRE', key, String(windowSec * 1000)]]);
+      ttlMs = windowSec * 1000;
+    }
+    return { totalHits, ttlMs };
+  }
+
+  /**
+   * Acquires a short-lived Redis mutex/slot token via SET NX PX.
+   */
+  async acquireSlot(key: string, value: string, ttlMs: number): Promise<boolean> {
+    const [res] = await this.runPipeline([['SET', key, value, 'PX', String(Math.ceil(ttlMs)), 'NX']]);
+    return res === 'OK';
   }
 }
