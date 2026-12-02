@@ -122,3 +122,25 @@ export const DEFAULT_LEARNING_CONSENT = {
   allowAnalytics: false,
   withdrawnAt: null
 };
+
+export const TOOL_RISK_LEVELS: Record<string, 'low' | 'medium' | 'high'> = {
+  [TOOL_NAMES.CALCULATOR]: 'low',
+  [TOOL_NAMES.DOCUMENT_READER]: 'low',
+  [TOOL_NAMES.FILE_SEARCH]: 'low',
+  [TOOL_NAMES.DATABASE_RETRIEVAL]: 'low',
+  [TOOL_NAMES.RAG_RETRIEVAL]: 'low',
+  [TOOL_NAMES.TASK_MANAGER]: 'medium',
+  [TOOL_NAMES.REMINDER_SCHEDULER]: 'medium',
+  [TOOL_NAMES.CALENDAR_CONNECTOR]: 'medium',
+  [TOOL_NAMES.EMAIL_CONNECTOR]: 'high',
+  [TOOL_NAMES.SANDBOX_CODE_EXECUTOR]: 'high'
+};
+
+export const MULTILINGUAL_EMBEDDING_CONFIG = {
+  id: 'hybrid-cross-script-rrf-v2',
+  ollamaEmbeddingModel: 'nomic-embed-text',
+  dimensions: 384,
+  supportedScripts: ['Latin', 'Devanagari', 'Hinglish-Romanized']
+} as const;
+
+export const MIN_ADAPTER_PROMOTION_SCORE = 65;

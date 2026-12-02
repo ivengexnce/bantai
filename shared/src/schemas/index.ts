@@ -79,7 +79,8 @@ export const SendMessageRequestSchema = z.object({
   content: z.string().trim().min(1, 'Message content cannot be empty').max(16000, 'Message exceeds 16000 characters'),
   personalityMode: PersonalityModeEnum.optional(),
   modelId: z.string().trim().max(64).optional(),
-  attachmentIds: z.array(z.string().max(128)).max(10).optional()
+  attachmentIds: z.array(z.string().max(128)).max(10).optional(),
+  enableTools: z.boolean().optional()
 });
 
 export const MessageFeedbackSchema = z.object({
@@ -193,20 +194,23 @@ export const ToolApprovalSchema = z.object({
   planId: z.string().trim().min(1).max(128),
   stepIndex: z.number().int().min(0).max(50),
   approved: z.boolean(),
-  modifiedParameters: z.record(z.unknown()).optional()
+  modifiedParameters: z.record(z.unknown()).optional(),
+  totpCode: z.string().trim().min(6).max(32).optional()
 });
 
-// ElevenLabs Voice Synthesis Schema
+export const PromoteAdapterSchema = z.object({
+  version: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9._-]+$/, 'Invalid adapter version tag'),
+  force: z.boolean().optional()
+});
+
+export const RollbackAdapterSchema = z.object({
+  targetVersion: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9._-]+$/, 'Invalid adapter version tag').optional()
+});
+
+// Local Voice Synthesis Schema (Zero API Key — OS Speech / Local Neural Engine)
 export const SynthesizeVoiceSchema = z.object({
   text: z.string().trim().min(1, 'Text to synthesize is required.').max(5000, 'Text exceeds 5000 character limit'),
-  voiceId: z.string().regex(/^[a-zA-Z0-9_-]{4,64}$/, 'Invalid voiceId format').optional(),
-  modelId: z.string().regex(/^[a-zA-Z0-9._-]{4,64}$/, 'Invalid modelId format').optional(),
-  voiceSettings: z
-    .object({
-      stability: z.number().min(0).max(1).optional(),
-      similarity_boost: z.number().min(0).max(1).optional(),
-      style: z.number().min(0).max(1).optional(),
-      use_speaker_boost: z.boolean().optional()
-    })
-    .optional()
+  voiceId: z.string().regex(/^[a-zA-Z0-9_-]{3,64}$/, 'Invalid voiceId format').optional(),
+  rate: z.number().min(0.5).max(2.0).optional(),
+  gender: z.enum(['male', 'female']).optional()
 });

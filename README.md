@@ -113,18 +113,18 @@ npm run dev:web
 
 ## Genuine QLoRA Fine-Tuning (`training/` -> `models/`)
 
-BANTAI includes a real PyTorch + Hugging Face PEFT + `bitsandbytes` 4-bit NF4 QLoRA trainer (`training/scripts/train_lora_real.py`) calibrated for 4 GB VRAM NVIDIA GPUs (tested on RTX A2000 Laptop GPU at 4.0 GB VRAM, `bf16`, `all_linear`, `train=34` / `val=6` over 8 epochs: `train_loss=0.9159`, `eval_loss=3.5295`):
+BANTAI includes a real PyTorch + Hugging Face PEFT + `bitsandbytes` 4-bit NF4 QLoRA trainer (`training/scripts/train_lora_real.py`) calibrated for 4 GB VRAM NVIDIA GPUs (tested on RTX A2000 Laptop GPU at 4.0 GB VRAM, `bf16`, `all_linear`, `train=146` / `val=26` across 172 curated examples over 3 epochs with best-checkpoint selection: `train_loss=1.9973`, `eval_loss=2.5543`):
 
 ```bash
 python training/scripts/train_lora_real.py \
   --base_model Qwen/Qwen2.5-3B-Instruct \
   --dataset_path ./training/datasets/bantai_dataset.jsonl \
   --output_dir ./models/adapters/bantai_v1 \
-  --epochs 8 --batch_size 1 --gradient_accumulation_steps 2 \
+  --epochs 3 --batch_size 1 --gradient_accumulation_steps 4 \
   --max_seq_length 256 --eval_split 0.15 --all_linear
 ```
 
-Trained outputs in `models/adapters/bantai_v1/` include `adapter_model.safetensors`, `adapter_config.json`, `tokenizer.json`, and `training_manifest.json` (`bantai-v2.0-sovereign`). Latest measured evaluation in `training/eval_report.json`: **4/5 (80.0%) PASSED, 100.0% slang-free**. Re-run evaluation and inspect registry state with:
+Trained outputs in `models/adapters/bantai_v1/` include `adapter_model.safetensors`, `adapter_config.json`, `tokenizer.json`, and `training_manifest.json` (`bantai-v2.1-sovereign`). Latest measured held-out GPU evaluation in `training/eval_report.json`: **6/6 (100.0%) PASSED, 100.0% slang-free** (up from 3/6 / 50.0% untuned base `Qwen/Qwen2.5-3B-Instruct`). Re-run evaluation and inspect registry state with:
 
 ```bash
 python training/scripts/evaluate_model.py --model models/adapters/bantai_v1

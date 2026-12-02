@@ -211,7 +211,7 @@ if (fs.existsSync(nextStatic) && fs.existsSync(nextBuildId)) {
 
   for (const chunk of jsChunks) {
     const content = fs.readFileSync(chunk, 'utf8');
-    if (/NEXT_PUBLIC_ELEVENLABS_API_KEY|bantai-super-secret|BantaiPassword2026!|sk-proj-/.test(content)) {
+    if (/sk_[a-f0-9]{24,}|bantai-super-secret|BantaiPassword2026!|sk-proj-/.test(content)) {
       fail(`Sensitive pattern bundled in client chunk: ${path.relative(ROOT, chunk)}`);
     }
   }

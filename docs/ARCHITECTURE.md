@@ -22,7 +22,7 @@ BANTAI is a local-first, hardware-aware, self-hosted agentic AI workbench for pr
 |                                                                                   |
 |  - Helmet Security Headers + Strict CORS Allowlist + Global/Auth/Voice Rate Limits|
 |  - JWT Authentication (HS256 allowlist) & Input Validation (Zod Schemas)          |
-|  - SSE Chat Streaming (/api/chat/stream) + ElevenLabs Voice Proxy (/api/voice)    |
+|  - SSE Chat Streaming (/api/chat/stream) + Local Zero-Key Voice (/api/voice)       |
 +-----------------------------------------------------------------------------------+
        |                            |                                   |
        v                            v                                   v
@@ -60,5 +60,5 @@ Data is partitioned across structural boundaries enforced at both schema and ser
 1. **Conversational AI (`inference.service.ts`, `chat.controller.ts`)**: Multi-turn SSE streaming supporting `Balanced`, `Professional`, `Developer`, and `Academic` modes defined in `@bantai/shared`, personal memory & top-K RAG chunk injection, and deterministic offline fallback.
 2. **Personal Assistant & Agentic Engine (`planner.service.ts`, `tool_registry.service.ts`)**: Multi-step goal decomposition across 10 registered tools (`calculator`, `document_reader`, `file_search`, `database_retrieval`, `rag_retrieval`, `sandbox_code_executor`, `task_manager`, `reminder_scheduler`, `calendar_connector`, `email_connector`), enforcing human authorization gates on sensitive operations.
 3. **Personal Memory & RAG (`memory.service.ts`, `rag.service.ts`)**: Automatic extraction of user preference/project statements (`personalMemoryEnabled`), explicit CRUD management via `/api/assistant/memory`, PDF (`unpdf`) + text ingestion, and Hybrid BM25 + 256-dimensional cosine similarity search (`./data/rag_vectors.json`).
-4. **Voice Engine (`voiceEngine.ts`, `elevenlabs.service.ts`)**: Browser Web Speech STT (`en-IN` for Balanced, `en-US` otherwise), Chromium chunked Web Speech TTS fallback, and optional server-proxied ElevenLabs neural voice synthesis (`/api/voice/elevenlabs/*`).
+4. **Voice Engine (`voiceEngine.ts`, `local_voice.service.ts`)**: Browser Web Speech STT (`en-IN` for Balanced, `en-US` otherwise), Chromium chunked Web Speech TTS neural synthesis, and optional zero-key local OS speech WAV synthesis (`/api/voice/voices`, `/api/voice/tts`).
 5. **Continuous Learning & QLoRA (`learning.service.ts`, `train_lora_real.py`)**: Strict opt-in consent (`crossUserTrainingOptIn: false` by default), automated PII scrubbing (API tokens, emails, phones), 80/10/10 split export, and real 4-bit NF4 LoRA fine-tuning producing `.safetensors` adapters (`models/adapters/bantai_v1/`).

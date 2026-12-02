@@ -19,25 +19,25 @@ const activeUtterances = new Set<SpeechSynthesisUtterance>();
 // Global keep-alive interval reference for Chromium speech synthesis
 let keepAliveTimer: NodeJS.Timeout | null = null;
 
-// Active HTML5 Audio element for ElevenLabs playback
+// Active HTML5 Audio element + blob URL for local server WAV playback
 let activeAudioElement: HTMLAudioElement | null = null;
+let activeAudioObjectUrl: string | null = null;
 
-export interface ElevenLabsVoiceOption {
+export interface LocalVoiceOption {
   voice_id: string;
   name: string;
   description: string;
   gender: 'male' | 'female';
+  locale: string;
 }
 
-export const PRESET_ELEVENLABS_VOICES: ElevenLabsVoiceOption[] = [
-  { voice_id: 'pNInz6obpgDQGcFmaJgB', name: 'Adam', gender: 'male', description: 'Deep, warm, confident conversational American male.' },
-  { voice_id: 'EXAVITQu4vr4xnSDxMaL', name: 'Bella', gender: 'female', description: 'Bright, expressive, friendly, and lively female tone.' },
-  { voice_id: 'XrExE9yKIg1WjnnlVkGX', name: 'Matilda', gender: 'female', description: 'Warm, calm, and highly articulate female narrator.' },
-  { voice_id: 'ErXwobaYiN019PkySvjV', name: 'Antoni', gender: 'male', description: 'Crisp, energetic, and engaging American male.' },
-  { voice_id: 'JBFqnCBsd6RMkjVDRZzb', name: 'George', gender: 'male', description: 'Warm, raspy, sophisticated British English male.' },
-  { voice_id: 'VR6AewLTigWG4xSOukaG', name: 'Arnold', gender: 'male', description: 'Crisp, articulate documentary narrator.' },
-  { voice_id: 'IKne3meq5aSn9XLyUdCD', name: 'Charlie', gender: 'male', description: 'Casual, conversational Australian male.' },
-  { voice_id: 'TX3LPaxmHKxFdv7VOQHJ', name: 'Liam', gender: 'male', description: 'Young, energetic, and articulate American male.' },
+export const BANTAI_VOICE_PROFILES: LocalVoiceOption[] = [
+  { voice_id: 'bantai-bhai', name: 'BANTAI Bhai', gender: 'male', locale: 'en-IN', description: 'Grounded Mumbai companion tone using local speech synthesis.' },
+  { voice_id: 'bantai-chhotu', name: 'Chhotu Crisp', gender: 'male', locale: 'en-IN', description: 'Fast, crisp developer helper voice calibrated for concise answers.' },
+  { voice_id: 'bantai-hazel', name: 'Hazel Clear', gender: 'female', locale: 'en-GB', description: 'Balanced British English studio tone via local OS speech.' },
+  { voice_id: 'bantai-zira', name: 'Zira Focus', gender: 'female', locale: 'en-US', description: 'Clean, articulate American English narrator.' },
+  { voice_id: 'bantai-kaveri', name: 'Kaveri Hinglish', gender: 'female', locale: 'hi-IN', description: 'Warm bilingual Hindi & Indian-English female narrator.' },
+  { voice_id: 'bantai-aarav', name: 'Aarav Hinglish', gender: 'male', locale: 'hi-IN', description: 'Calm bilingual Hindi & Indian-English male narrator.' },
 ];
 
 /**
@@ -267,10 +267,8 @@ export interface SpeakOptions {
   pitch?: number; // default 1.0
   gender?: 'male' | 'female';
   voiceURI?: string;
-  provider?: 'browser' | 'elevenlabs';
-  elevenVoiceId?: string;
-  elevenModelId?: string;
-  elevenApiKey?: string;
+  provider?: 'browser' | 'local-server';
+  localVoiceId?: string;
   onStart?: () => void;
   onEnd?: () => void;
   onError?: (err: any) => void;
@@ -389,7 +387,7 @@ function speakWithBrowser(
 /**
  * Speaks the given text cleanly with sentence chunking, Chromium keep-alive,
  * and garbage collection protection.
- * Supports both ElevenLabs Neural Voice and native Web Speech.
+ * Supports browser Web Speech Neural (default) and zero-key Local OS Speech Server (/api/voice/tts).
  */
 export function speakText(
   text: string,
@@ -404,28 +402,33 @@ export function speakText(
     return { stop: () => {} };
   }
 
-  const elevenApiKey = options.elevenApiKey || undefined;
-
-  // Determine provider: ElevenLabs or native browser (keys remain strictly server-side unless explicit session override)
+  // Determine provider: default to zero-latency browser Web Speech; optional 'local-server' uses OS TTS WAV
   const storedProvider = typeof window !== 'undefined' ? localStorage.getItem('bantai_voice_provider') : null;
-  const provider = options.provider ||
-    storedProvider ||
-    (elevenApiKey ? 'elevenlabs' : 'browser');
+  const provider =
+    options.provider ||
+    (storedProvider === 'local-server' ? 'local-server' : 'browser');
 
-  const elevenVoiceId = options.elevenVoiceId ||
-    (typeof window !== 'undefined' ? localStorage.getItem('bantai_elevenlabs_voice_id') : null) ||
-    'pNInz6obpgDQGcFmaJgB'; // Adam default (verified 200 OK)
+  const defaultVoiceId = options.gender === 'female' ? 'bantai-hazel' : 'bantai-bhai';
+  const localVoiceId =
+    options.localVoiceId ||
+    (typeof window !== 'undefined' ? localStorage.getItem('bantai_local_voice_id') : null) ||
+    defaultVoiceId;
 
-  const elevenModelId = options.elevenModelId ||
-    (typeof window !== 'undefined' ? localStorage.getItem('bantai_elevenlabs_model_id') : null) ||
-    'eleven_multilingual_v2';
-
-  // 1. If ElevenLabs is requested, try ElevenLabs first with automatic graceful fallback
-  if (provider === 'elevenlabs') {
+  // 1. Optional Server-Side Local OS Synthesis with automatic graceful fallback to browser Web Speech
+  if (provider === 'local-server') {
     let currentAudio: HTMLAudioElement | null = null;
     let isCancelled = false;
 
-    const stopEleven = () => {
+    const cleanupBlobUrl = () => {
+      if (activeAudioObjectUrl) {
+        try {
+          URL.revokeObjectURL(activeAudioObjectUrl);
+        } catch {}
+        activeAudioObjectUrl = null;
+      }
+    };
+
+    const stopLocalServer = () => {
       isCancelled = true;
       if (currentAudio) {
         currentAudio.pause();
@@ -433,12 +436,17 @@ export function speakText(
         currentAudio = null;
       }
       activeAudioElement = null;
+      cleanupBlobUrl();
       options.onEnd?.();
     };
 
-    api.synthesizeElevenLabs(clean, elevenVoiceId, elevenModelId, elevenApiKey)
+    api.synthesizeLocalSpeech(clean.slice(0, 4800), localVoiceId, options.rate, options.gender)
       .then(audioUrl => {
-        if (isCancelled) return;
+        if (isCancelled) {
+          URL.revokeObjectURL(audioUrl);
+          return;
+        }
+        activeAudioObjectUrl = audioUrl;
         const audio = new Audio(audioUrl);
         currentAudio = audio;
         activeAudioElement = audio;
@@ -450,40 +458,42 @@ export function speakText(
         audio.onended = () => {
           currentAudio = null;
           activeAudioElement = null;
+          cleanupBlobUrl();
           options.onEnd?.();
         };
 
         audio.onerror = (e) => {
-          console.warn('[ElevenLabs] Audio playback error, falling back to local speech:', e);
+          console.warn('[LocalVoice] Audio playback error, falling back to browser speech:', e);
+          cleanupBlobUrl();
           if (!isCancelled) {
             speakWithBrowser(clean, options);
           }
         };
 
         audio.play().catch(err => {
-          console.warn('[ElevenLabs] Play caught:', err);
+          console.warn('[LocalVoice] Play caught:', err);
+          cleanupBlobUrl();
           if (!isCancelled) {
             speakWithBrowser(clean, options);
           }
         });
       })
       .catch(err => {
-        console.warn('[ElevenLabs] Synthesis error, falling back to local speech:', err);
+        console.warn('[LocalVoice] Synthesis unavailable, falling back to browser speech:', err);
         if (!isCancelled) {
-          // Graceful fallback to browser voice
           speakWithBrowser(clean, options);
         }
       });
 
-    return { stop: stopEleven };
+    return { stop: stopLocalServer };
   }
 
-  // 2. Default: Browser Web Speech
+  // 2. Default: Zero-latency On-Device Browser Web Speech Neural
   return speakWithBrowser(clean, options);
 }
 
 /**
- * Stops any current speech synthesis cleanly (both ElevenLabs audio and Web Speech).
+ * Stops any current speech synthesis cleanly (both local server audio and Web Speech).
  */
 export function stopSpeaking() {
   if (activeAudioElement) {
@@ -492,6 +502,13 @@ export function stopSpeaking() {
       activeAudioElement.currentTime = 0;
     } catch {}
     activeAudioElement = null;
+  }
+
+  if (activeAudioObjectUrl) {
+    try {
+      URL.revokeObjectURL(activeAudioObjectUrl);
+    } catch {}
+    activeAudioObjectUrl = null;
   }
 
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {

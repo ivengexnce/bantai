@@ -66,8 +66,8 @@ export const config = {
     .map(u => u.trim())
     .filter(Boolean),
 
-  // ElevenLabs Voice Synthesis Integration (strictly server-side secret)
-  elevenlabsApiKey: process.env.ELEVENLABS_API_KEY || '',
+  // Local Voice Synthesis Engine (zero API keys — on-device OS speech + browser Web Speech Neural)
+  localTtsEngine: (process.env.LOCAL_TTS_ENGINE || 'auto').trim().toLowerCase(),
 
   // OAuth Simulation Gate (strictly disabled unless explicit dev flag is set)
   enableDevMockOAuth: nodeEnv === 'development' && process.env.ENABLE_DEV_MOCK_OAUTH === 'true',
@@ -87,11 +87,13 @@ export const config = {
   smtpPass: (process.env.SMTP_PASS || '').trim(),
   smtpFrom: (process.env.SMTP_FROM || 'no-reply@bantai.local').trim(),
 
-  // ElevenLabs Per-User Daily Character Cap (protects server-side API bill; 0 disables hosted TTS)
-  elevenlabsMaxCharsPerUserDay: Math.max(
-    0,
-    parseInt(process.env.ELEVENLABS_MAX_CHARS_PER_USER_DAY || '20000', 10) || 20000
-  ),
+  // Per-User Daily Server Local TTS Character Budget (DoS guard; 0 disables server synthesis)
+  voiceMaxCharsPerUserDay: (() => {
+    const raw = process.env.VOICE_MAX_CHARS_PER_USER_DAY;
+    if (raw === undefined) return 100000;
+    const parsed = parseInt(raw, 10);
+    return Number.isNaN(parsed) ? 100000 : Math.max(0, parsed);
+  })(),
 
   // Explicit opt-in Local Workstation Mode (strictly restricted to direct loopback sockets)
   localWorkstationMode: process.env.BANTAI_LOCAL_WORKSTATION === 'true'

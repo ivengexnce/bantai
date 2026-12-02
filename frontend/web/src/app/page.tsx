@@ -11,18 +11,30 @@ import { MemoryView } from '../components/assistant/MemoryView';
 import { FineTuneView } from '../components/assistant/FineTuneView';
 import { SettingsView } from '../components/assistant/SettingsView';
 import { AuthScreen } from '../components/auth/AuthScreen';
+import { AutoPanoramaStage } from '../components/auto/AutoPanoramaStage';
+import { AutoEmblem } from '../components/auto/AutoEmblem';
 
 export default function HomePage() {
   const { user, isLoadingUser, activeView } = useApp();
 
   if (isLoadingUser) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[#07070f] text-white font-mono">
-        <div className="text-center space-y-4">
-          <div className="w-8 h-8 border-2 border-[#6366f1] border-t-transparent rounded-full animate-spin mx-auto shadow-[0_0_12px_#6366f1]" />
-          <p className="text-xs text-[#94a3b8] tracking-widest uppercase">
-            Initializing BANTAI Silicon Runtime...
-          </p>
+      <div className="flex items-center justify-center min-h-screen bg-[#0a0a0f] text-[#f4f1ea] p-4 asphalt-grain relative overflow-hidden">
+        <div className="ambient-radial-bloom" />
+        <div className="w-full max-w-2xl space-y-5 relative z-10">
+          <div className="flex items-center justify-center gap-3">
+            <AutoEmblem size={30} />
+            <div className="text-left">
+              <p className="font-display text-lg font-bold tracking-tight text-[#f4f1ea]">BANTAI</p>
+              <p className="text-[11px] font-mono text-[#f0b232]">Apna Model. Apna Dimaag. Apna AI.</p>
+            </div>
+          </div>
+
+          <AutoPanoramaStage
+            phase="boot"
+            headline="Starting your private workspace..."
+            subtitle="Checking your saved chats, notes, and local assistant"
+          />
         </div>
       </div>
     );
@@ -33,12 +45,12 @@ export default function HomePage() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#07070f] text-white selection:bg-[#6366f1] selection:text-white font-sans relative w-full">
+    <div className="flex h-screen overflow-hidden bg-[#0a0a0f] text-[#f4f1ea] selection:bg-[#f0b232] selection:text-[#0a0a0f] font-sans relative w-full">
       {/* Left Navigation Rail */}
       <GlassIrisNavRail />
 
       {/* Main App Column */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative z-10 bg-[#07070f]">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative z-10 bg-[#0a0a0f]">
         {/* Top Navigation Bar */}
         <GlassIrisTopBar />
 

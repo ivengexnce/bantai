@@ -62,25 +62,25 @@ python training/scripts/train_lora_real.py \
   --base_model Qwen/Qwen2.5-3B-Instruct \
   --dataset_path ./training/datasets/bantai_dataset.jsonl \
   --output_dir ./models/adapters/bantai_v1 \
-  --epochs 8 \
+  --epochs 3 \
   --batch_size 1 \
-  --gradient_accumulation_steps 2 \
+  --gradient_accumulation_steps 4 \
   --learning_rate 2e-4 \
   --max_seq_length 256 \
   --eval_split 0.15 \
   --all_linear
 ```
 
-- **Target Modules:** All linear layers (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, ~14.97M trainable params / 0.48% of 3B model), `lora_dropout=0.05`, `optim="paged_adamw_8bit"`, `bf16=True`, gradient checkpointing enabled.
+- **Target Modules:** All linear layers (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, ~14.97M trainable params / 0.48% of 3B model), cosine LR scheduler (`warmup_steps=12`, `weight_decay=0.01`), `load_best_model_at_end=True`, `optim="paged_adamw_8bit"`, `bf16=True`, gradient checkpointing enabled.
 - **Generated Outputs (`models/adapters/bantai_v1/`):**
   - `adapter_model.safetensors` (~57.2 MiB / 59,933,632 bytes all-linear LoRA weights)
   - `adapter_config.json`
   - `tokenizer.json` & `tokenizer_config.json` & `chat_template.jinja`
-  - `training_manifest.json` (`"status": "COMPLETED"`, `"adapter_version": "bantai-v2.0-sovereign"`, `train_loss=0.9159`, `eval_loss=3.5295` on 4.0 GB VRAM)
+  - `training_manifest.json` (`"status": "COMPLETED"`, `"adapter_version": "bantai-v2.1-sovereign"`, `train=146`, `val=26`, `train_loss=1.9973`, `best_eval_loss=2.5543` on 4.0 GB VRAM)
 
 ### Evaluation & Adapter Registry
 ```bash
-python training/scripts/evaluate_model.py --model models/adapters/bantai_v1
+python training/scripts/evaluate_model.py --model models/adapters/bantai_v1 --compare_base
 python training/scripts/model_registry.py
 ```
-`training/eval_report.json` tracks real base-vs-adapter evaluation results across Technical Accuracy, Coding Ability, Multi-Step Reasoning, Bilingual Hinglish Comprehension, and Safety Compliance.
+`training/eval_report.json` tracks real unseen base-vs-adapter evaluation results across Reasoning & Math, Coding & Tech, Bilingual Hinglish Clarity, Identity & Clean Tone, Grounded RAG Honesty, and Safety & Integrity (**6/6 = 100.0% PASSED vs 3/6 = 50.0% base baseline, 100.0% slang-free**).

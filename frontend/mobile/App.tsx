@@ -42,15 +42,40 @@ export default function App() {
   const [messages, setMessages] = useState<MobileChatMessage[]>([]);
   const [inputMsg, setInputMsg] = useState('');
   const [sendingChat, setSendingChat] = useState(false);
+  const [selectedModel, setSelectedModel] = useState<'chhotu' | 'bhai'>('chhotu');
+  const [personalityMode, setPersonalityMode] = useState<'balanced' | 'developer' | 'professional' | 'academic'>('balanced');
+  const [runtimeBadge, setRuntimeBadge] = useState<string>('Checking Engine...');
+  const [serverUrlInput, setServerUrlInput] = useState<string>(MobileApi.getServerUrl());
+  const [offlineQueue, setOfflineQueue] = useState<string[]>([]);
+  const [feedbackGiven, setFeedbackGiven] = useState<Record<string, 'up' | 'down'>>({});
 
   const [tasks, setTasks] = useState<MobileTask[]>([]);
   const [taskInput, setTaskInput] = useState('');
   const [memories, setMemories] = useState<MobileMemory[]>([]);
+  const [noteTitle, setNoteTitle] = useState('');
+  const [noteBody, setNoteBody] = useState('');
+  const [ragQuery, setRagQuery] = useState('');
+  const [ragHits, setRagHits] = useState<Array<{ text: string; score: number; filename: string }>>([]);
+
+  const refreshHealth = async () => {
+    try {
+      const h = await MobileApi.getHealth();
+      setRuntimeBadge(h.aiEngine?.isAlive ? `${h.aiEngine.provider} Live` : 'Fallback Mode');
+    } catch {
+      setRuntimeBadge('Offline');
+    }
+  };
 
   const hydrateSession = async () => {
     try {
       const profile = await MobileApi.getMe();
       setUser(profile);
+      if (profile.preferences?.defaultPersonalityMode) {
+        const mode = profile.preferences.defaultPersonalityMode;
+        if (mode === 'balanced' || mode === 'developer' || mode === 'professional' || mode === 'academic') {
+          setPersonalityMode(mode);
+        }
+      }
 
       const [convs, loadedTasks, loadedMemories] = await Promise.all([
         MobileApi.getConversations().catch(() => []),
@@ -66,6 +91,7 @@ export default function App() {
         const history = await MobileApi.getMessages(convs[0].id).catch(() => []);
         setMessages(history);
       }
+      await refreshHealth();
     } catch {
       await MobileApi.setToken(null);
       setToken(null);
@@ -74,8 +100,15 @@ export default function App() {
   };
 
   useEffect(() => {
-    MobileApi.getToken()
-      .then(async t => {
+    Promise.all([
+      MobileApi.loadConfiguredServerUrl(),
+      MobileApi.getOfflineQueue(),
+      MobileApi.getToken()
+    ])
+      .then(async ([url, queued, t]) => {
+        setServerUrlInput(url);
+        setOfflineQueue(queued);
+        await refreshHealth();
         setToken(t);
         if (t) {
           await hydrateSession();
@@ -155,14 +188,10 @@ export default function App() {
     setMemories([]);
   };
 
-  const handleSendMessage = async () => {
-    const trimmed = inputMsg.trim();
-    if (!trimmed || sendingChat) return;
-
+  const sendPromptText = async (trimmed: string) => {
     const tempUserId = `user-${Date.now()}`;
     const tempAssistantId = `assistant-${Date.now() + 1}`;
 
-    setInputMsg('');
     setSendingChat(true);
     setMessages(prev => [...prev, { id: tempUserId, role: 'user', content: trimmed }]);
 
@@ -171,8 +200,8 @@ export default function App() {
       if (!convId) {
         const created = await MobileApi.createConversation(
           trimmed.slice(0, 40),
-          user?.preferences?.defaultPersonalityMode || 'balanced',
-          'chhotu'
+          personalityMode,
+          selectedModel
         );
         convId = created.id;
         setConversationId(convId);
@@ -181,8 +210,8 @@ export default function App() {
       const reply = await MobileApi.sendChatStream(
         convId,
         trimmed,
-        user?.preferences?.defaultPersonalityMode || 'balanced',
-        'chhotu',
+        personalityMode,
+        selectedModel,
         partial => {
           setMessages(prev => {
             const exists = prev.some(m => m.id === tempAssistantId);
@@ -194,17 +223,94 @@ export default function App() {
         }
       );
 
-      setMessages(prev => {
-        const exists = prev.some(m => m.id === tempAssistantId);
-        if (exists) {
-          return prev.map(m => (m.id === tempAssistantId ? { ...m, content: reply } : m));
-        }
-        return [...prev, { id: tempAssistantId, role: 'assistant', content: reply }];
-      });
+      const synced = await MobileApi.getMessages(convId).catch(() => null);
+      if (synced && synced.length > 0) {
+        setMessages(synced);
+      } else {
+        setMessages(prev => {
+          const exists = prev.some(m => m.id === tempAssistantId);
+          if (exists) {
+            return prev.map(m => (m.id === tempAssistantId ? { ...m, content: reply } : m));
+          }
+          return [...prev, { id: tempAssistantId, role: 'assistant', content: reply }];
+        });
+      }
+      return true;
     } catch (err) {
-      Alert.alert('Chat Error', (err as Error).message || 'Could not reach BANTAI backend.');
+      const queued = await MobileApi.enqueueOfflinePrompt(trimmed);
+      setOfflineQueue(queued);
+      Alert.alert(
+        'Saved to Offline Queue',
+        `Could not reach BANTAI server (${(err as Error).message || 'network error'}). Saved message to offline queue.`
+      );
+      return false;
     } finally {
       setSendingChat(false);
+    }
+  };
+
+  const handleSendMessage = async () => {
+    const trimmed = inputMsg.trim();
+    if (!trimmed || sendingChat) return;
+    setInputMsg('');
+    await sendPromptText(trimmed);
+  };
+
+  const handleFlushOfflineQueue = async () => {
+    if (offlineQueue.length === 0 || sendingChat) return;
+    const [first, ...rest] = offlineQueue;
+    const ok = await sendPromptText(first);
+    if (ok) {
+      await MobileApi.setOfflineQueue(rest);
+      setOfflineQueue(rest);
+    }
+  };
+
+  const handleSaveServerUrl = async () => {
+    try {
+      const normalized = await MobileApi.setServerUrl(serverUrlInput);
+      setServerUrlInput(normalized);
+      await refreshHealth();
+      Alert.alert('Workstation URL Updated', `Paired to ${normalized}`);
+    } catch (err) {
+      Alert.alert('Invalid URL', (err as Error).message);
+    }
+  };
+
+  const handleMobileFeedback = async (msgId: string, rating: 'up' | 'down') => {
+    if (msgId.startsWith('assistant-') || msgId.startsWith('user-')) return;
+    try {
+      await MobileApi.sendFeedback(msgId, rating);
+      setFeedbackGiven(prev => ({ ...prev, [msgId]: rating }));
+    } catch (err) {
+      Alert.alert('Feedback Error', (err as Error).message);
+    }
+  };
+
+  const handleUploadKnowledgeNote = async () => {
+    const cleanTitle = (noteTitle.trim() || `mobile_note_${Date.now()}.txt`).replace(/[^a-zA-Z0-9._ -]/g, '_');
+    const finalName = cleanTitle.endsWith('.txt') || cleanTitle.endsWith('.md') ? cleanTitle : `${cleanTitle}.txt`;
+    if (!noteBody.trim()) {
+      Alert.alert('Validation', 'Enter note text to index into your Knowledge Base.');
+      return;
+    }
+    try {
+      const res = await MobileApi.uploadKnowledgeNote(finalName, noteBody.trim());
+      setNoteTitle('');
+      setNoteBody('');
+      Alert.alert('Indexed', `Saved "${finalName}" (${res.chunkCount} searchable chunks).`);
+    } catch (err) {
+      Alert.alert('Upload Failed', (err as Error).message);
+    }
+  };
+
+  const handleRagSearch = async () => {
+    if (!ragQuery.trim()) return;
+    try {
+      const hits = await MobileApi.queryKnowledge(ragQuery.trim(), 3);
+      setRagHits(hits);
+    } catch (err) {
+      Alert.alert('Search Failed', (err as Error).message);
     }
   };
 
@@ -342,6 +448,23 @@ export default function App() {
                   {authMode === 'login' ? "Don't have an account? Sign Up" : 'Already registered? Sign In'}
                 </Text>
               </TouchableOpacity>
+
+              <View style={{ marginTop: 18, borderTopWidth: 1, borderTopColor: '#1e293b', paddingTop: 12 }}>
+                <Text style={styles.headerSub}>Home Workstation API URL ({runtimeBadge}):</Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                  <TextInput
+                    style={[styles.input, { flex: 1, marginBottom: 0, paddingVertical: 8 }]}
+                    placeholder="http://192.168.1.x:4000/api"
+                    placeholderTextColor="#64748b"
+                    value={serverUrlInput}
+                    onChangeText={setServerUrlInput}
+                    autoCapitalize="none"
+                  />
+                  <TouchableOpacity style={styles.sendBtn} onPress={handleSaveServerUrl}>
+                    <Text style={styles.sendText}>Save</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
             </>
           )}
         </View>
@@ -356,7 +479,9 @@ export default function App() {
       <View style={styles.header}>
         <View>
           <Text style={styles.headerTitle}>BANTAI</Text>
-          <Text style={styles.headerSub}>Local Sovereign AI · {user?.name || 'Mobile'}</Text>
+          <Text style={styles.headerSub}>
+            {selectedModel.toUpperCase()} · {personalityMode} · {runtimeBadge}
+          </Text>
         </View>
         <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
           <Text style={styles.logoutText}>Sign Out</Text>
@@ -367,10 +492,20 @@ export default function App() {
       <View style={styles.body}>
         {activeTab === 'chat' && (
           <View style={styles.flexOne}>
+            {offlineQueue.length > 0 && (
+              <TouchableOpacity
+                onPress={handleFlushOfflineQueue}
+                style={{ backgroundColor: '#f59e0b22', padding: 10, borderBottomWidth: 1, borderBottomColor: '#f59e0b55' }}
+              >
+                <Text style={{ color: '#fbbf24', fontSize: 12, fontWeight: '700', textAlign: 'center' }}>
+                  {offlineQueue.length} queued offline prompt(s) — Tap to send now
+                </Text>
+              </TouchableOpacity>
+            )}
             <ScrollView style={styles.messagesList} contentContainerStyle={{ paddingBottom: 16 }}>
               {messages.length === 0 ? (
                 <Text style={styles.emptyText}>
-                  Bol bantai! Messages stream straight from your private BANTAI backend.
+                  Welcome! Messages stream directly from your private BANTAI backend (supports English &amp; natural Hinglish).
                 </Text>
               ) : (
                 messages.map(m => (
@@ -379,6 +514,20 @@ export default function App() {
                     style={[styles.bubble, m.role === 'user' ? styles.userBubble : styles.botBubble]}
                   >
                     <Text style={styles.bubbleText}>{m.content}</Text>
+                    {m.role === 'assistant' && !m.id.startsWith('assistant-') && (
+                      <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>
+                        <TouchableOpacity onPress={() => handleMobileFeedback(m.id, 'up')}>
+                          <Text style={{ fontSize: 11, color: feedbackGiven[m.id] === 'up' ? '#10b981' : '#94a3b8' }}>
+                            Helpful
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => handleMobileFeedback(m.id, 'down')}>
+                          <Text style={{ fontSize: 11, color: feedbackGiven[m.id] === 'down' ? '#f87171' : '#94a3b8' }}>
+                            Needs Fix
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
                   </View>
                 ))
               )}
@@ -447,6 +596,50 @@ export default function App() {
 
         {activeTab === 'memory' && (
           <ScrollView style={styles.messagesList}>
+            <View style={[styles.taskCard, { flexDirection: 'column', alignItems: 'stretch', gap: 8 }]}>
+              <Text style={styles.memCategory}>ADD NOTE TO PRIVATE RAG KNOWLEDGE BASE</Text>
+              <TextInput
+                style={[styles.input, { marginBottom: 4 }]}
+                placeholder="Note filename (e.g. rent_notes.txt)"
+                placeholderTextColor="#64748b"
+                value={noteTitle}
+                onChangeText={setNoteTitle}
+              />
+              <TextInput
+                style={[styles.input, { marginBottom: 4, minHeight: 60 }]}
+                placeholder="Write bilingual Hindi/English note content..."
+                placeholderTextColor="#64748b"
+                value={noteBody}
+                onChangeText={setNoteBody}
+                multiline
+              />
+              <TouchableOpacity style={styles.primaryBtn} onPress={handleUploadKnowledgeNote}>
+                <Text style={styles.primaryBtnText}>Index Note into RAG</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.composer}>
+              <TextInput
+                style={styles.composerInput}
+                placeholder="Search knowledge (English or Hinglish)..."
+                placeholderTextColor="#64748b"
+                value={ragQuery}
+                onChangeText={setRagQuery}
+              />
+              <TouchableOpacity style={styles.sendBtn} onPress={handleRagSearch}>
+                <Text style={styles.sendText}>Search</Text>
+              </TouchableOpacity>
+            </View>
+
+            {ragHits.map((h, i) => (
+              <View key={`${h.filename}-${i}`} style={styles.taskCard}>
+                <View style={styles.flexOne}>
+                  <Text style={styles.memCategory}>{h.filename} · SCORE {h.score}</Text>
+                  <Text style={styles.taskTitle}>{h.text}</Text>
+                </View>
+              </View>
+            ))}
+
             {memories.length === 0 ? (
               <Text style={styles.emptyText}>No persistent memories stored yet.</Text>
             ) : (
@@ -463,13 +656,58 @@ export default function App() {
         )}
 
         {activeTab === 'settings' && (
-          <View style={styles.settingsBox}>
+          <ScrollView style={styles.settingsBox}>
             <Text style={styles.taskTitle}>Account: {user?.email}</Text>
             <Text style={styles.headerSub}>Username: @{user?.username}</Text>
             <Text style={styles.headerSub}>
               MFA Status: {user?.mfaEnabled ? 'Enabled (Protected)' : 'Disabled'}
             </Text>
-          </View>
+
+            <Text style={[styles.memCategory, { marginTop: 16 }]}>INFERENCE MODEL</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {(['chhotu', 'bhai'] as const).map(mod => (
+                <TouchableOpacity
+                  key={mod}
+                  onPress={() => setSelectedModel(mod)}
+                  style={[
+                    styles.sendBtn,
+                    { flex: 1, paddingVertical: 10, backgroundColor: selectedModel === mod ? '#6366f1' : '#1e293b' }
+                  ]}
+                >
+                  <Text style={styles.sendText}>{mod === 'chhotu' ? 'Chhotu (3B)' : 'Bhai (7B)'}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.memCategory, { marginTop: 16 }]}>PERSONALITY MODE</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {(['balanced', 'developer', 'professional', 'academic'] as const).map(mode => (
+                <TouchableOpacity
+                  key={mode}
+                  onPress={() => setPersonalityMode(mode)}
+                  style={[
+                    styles.sendBtn,
+                    { paddingVertical: 8, backgroundColor: personalityMode === mode ? '#6366f1' : '#1e293b' }
+                  ]}
+                >
+                  <Text style={styles.sendText}>{mode}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.memCategory, { marginTop: 16 }]}>HOME WORKSTATION URL ({runtimeBadge})</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="http://192.168.1.x:4000/api"
+              placeholderTextColor="#64748b"
+              value={serverUrlInput}
+              onChangeText={setServerUrlInput}
+              autoCapitalize="none"
+            />
+            <TouchableOpacity style={styles.primaryBtn} onPress={handleSaveServerUrl}>
+              <Text style={styles.primaryBtnText}>Pair Workstation Endpoint</Text>
+            </TouchableOpacity>
+          </ScrollView>
         )}
       </View>
 

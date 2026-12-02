@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import {
-  Terminal,
   Eye,
   EyeOff,
   Lock,
@@ -15,6 +14,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useApp } from '../../context/AppContext';
+import { AutoEmblem } from '../auto/AutoEmblem';
 
 export function AuthScreen() {
   const { setUser, localWorkstationAvailable } = useApp();
@@ -25,11 +25,9 @@ export function AuthScreen() {
   const [username, setUsername] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  // MFA challenge state
   const [mfaChallengeToken, setMfaChallengeToken] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
 
-  // Forgot/Reset password state
   const [resetToken, setResetToken] = useState('');
   const [resetNewPassword, setResetNewPassword] = useState('');
   const [forgotRequested, setForgotRequested] = useState(false);
@@ -53,7 +51,7 @@ export function AuthScreen() {
         const res = await api.verifyMfaChallenge(mfaChallengeToken, mfaCode.trim());
         setUser(res.user);
       } catch (err) {
-        setError((err as Error).message || 'MFA verification failed.');
+        setError((err as Error).message || 'Verification failed.');
       } finally {
         setSubmitting(false);
       }
@@ -66,7 +64,7 @@ export function AuthScreen() {
         if (!forgotRequested) {
           await api.forgotPassword(email.trim());
           setForgotRequested(true);
-          setInfoMessage('If an account exists for that email, a single-use reset token has been sent via configured SMTP (or queued to local mail outbox in dev). Enter your token below.');
+          setInfoMessage('If an account exists for that email, a one-time reset code has been sent. Paste it below.');
         } else {
           if (resetNewPassword.length < 8 || resetNewPassword.length > 72) {
             setError('New password must be between 8 and 72 characters.');
@@ -78,7 +76,7 @@ export function AuthScreen() {
           setForgotRequested(false);
           setResetToken('');
           setResetNewPassword('');
-          setInfoMessage('Password reset successful. Sign in with your new password.');
+          setInfoMessage('Password updated. Sign in with your new password.');
         }
       } catch (err) {
         setError((err as Error).message || 'Password recovery failed.');
@@ -104,7 +102,7 @@ export function AuthScreen() {
         return;
       }
       if (!/^[a-zA-Z0-9_]{3,40}$/.test(username.trim())) {
-        setError('Username must be 3-40 alphanumeric or underscore characters.');
+        setError('Username can only use letters, numbers, and underscores (3-40 chars).');
         return;
       }
     }
@@ -135,39 +133,39 @@ export function AuthScreen() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#07070f] text-white flex items-center justify-center p-4 relative overflow-hidden font-sans">
+    <div className="min-h-screen w-full bg-[#0a0a0f] asphalt-grain text-[#f4f1ea] flex items-center justify-center p-4 relative overflow-hidden font-sans">
       <div className="ambient-radial-bloom" />
 
-      <div className="w-full max-w-md rounded-card surface-floating p-6 sm:p-8 space-y-6 relative z-10 border border-white/10">
-        <div className="flex flex-col items-center text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-[#0f0f1a] border border-[#6366f1]/40 flex items-center justify-center text-[#6366f1] shadow-[0_0_20px_rgba(99,102,241,0.3)]">
-            {mfaChallengeToken ? <ShieldCheck size={22} className="text-[#22d3ee]" /> : <Terminal size={22} />}
+      <div className="w-full max-w-md rounded-2xl surface-floating p-6 sm:p-8 space-y-6 relative z-10 border border-[#f4f1ea]/12">
+        <div className="flex flex-col items-center text-center space-y-2.5">
+          <div className="w-14 h-14 rounded-2xl bg-[#11121a] border border-[#f0b232]/40 flex items-center justify-center shadow-[0_0_24px_rgba(240,178,50,0.3)]">
+            {mfaChallengeToken ? <ShieldCheck size={24} className="text-[#10b981]" /> : <AutoEmblem size={34} />}
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">BANTAI</h1>
-          <p className="text-xs font-mono text-[#22d3ee]">Apna Model. Apna Dimaag. Apna AI.</p>
-          <p className="text-xs text-[#94a3b8]">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[#f4f1ea]">BANTAI</h1>
+          <p className="text-xs font-mono text-[#f0b232]">Apna Model. Apna Dimaag. Apna AI.</p>
+          <p className="text-xs text-[#a3a8b8]">
             {mfaChallengeToken
-              ? 'Two-Factor Authentication required. Enter your TOTP or recovery code.'
+              ? 'Enter your 6-digit authenticator code to continue.'
               : mode === 'forgot'
-              ? 'Reset your BANTAI account password securely.'
+              ? 'Reset your password using a one-time email code.'
               : mode === 'login'
-              ? 'Sign in with HttpOnly cookie & CSRF-protected session.'
-              : 'Create your private local-first AI account.'}
+              ? 'Private local AI assistant. Your chats stay on your machine.'
+              : 'Create your private BANTAI account in seconds.'}
           </p>
         </div>
 
         {!mfaChallengeToken && mode !== 'forgot' && (
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#07070f] border border-white/5">
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0a0a0f] border border-[#f4f1ea]/8">
             <button
               type="button"
               onClick={() => {
                 setMode('login');
                 setError(null);
               }}
-              className={`py-2 rounded-lg text-xs font-semibold transition-all ${
+              className={`py-2.5 rounded-lg text-xs font-bold transition-all ${
                 mode === 'login'
-                  ? 'bg-[#6366f1] text-white shadow-[0_0_12px_rgba(99,102,241,0.4)]'
-                  : 'text-[#94a3b8] hover:text-white'
+                  ? 'bg-[#f0b232] text-[#0a0a0f] shadow-[0_0_14px_rgba(240,178,50,0.38)]'
+                  : 'text-[#a3a8b8] hover:text-[#f4f1ea]'
               }`}
             >
               Sign In
@@ -178,10 +176,10 @@ export function AuthScreen() {
                 setMode('signup');
                 setError(null);
               }}
-              className={`py-2 rounded-lg text-xs font-semibold transition-all ${
+              className={`py-2.5 rounded-lg text-xs font-bold transition-all ${
                 mode === 'signup'
-                  ? 'bg-[#6366f1] text-white shadow-[0_0_12px_rgba(99,102,241,0.4)]'
-                  : 'text-[#94a3b8] hover:text-white'
+                  ? 'bg-[#f0b232] text-[#0a0a0f] shadow-[0_0_14px_rgba(240,178,50,0.38)]'
+                  : 'text-[#a3a8b8] hover:text-[#f4f1ea]'
               }`}
             >
               Create Account
@@ -192,15 +190,15 @@ export function AuthScreen() {
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2.5 p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300"
+            className="flex items-start gap-2.5 p-3 rounded-xl bg-[#ef4444]/12 border border-[#ef4444]/35 text-xs text-[#fca5a5]"
           >
-            <AlertCircle size={16} className="shrink-0 mt-0.5 text-rose-400" />
+            <AlertCircle size={16} className="shrink-0 mt-0.5 text-[#ef4444]" />
             <span>{error}</span>
           </div>
         )}
 
         {infoMessage && (
-          <div className="p-3 rounded-lg bg-[#22d3ee]/10 border border-[#22d3ee]/30 text-xs text-[#22d3ee]">
+          <div className="p-3 rounded-xl bg-[#f0b232]/12 border border-[#f0b232]/35 text-xs text-[#ffd166]">
             {infoMessage}
           </div>
         )}
@@ -209,11 +207,11 @@ export function AuthScreen() {
           {mfaChallengeToken ? (
             <>
               <div>
-                <label htmlFor="auth-mfa-code" className="block text-xs font-medium text-[#94a3b8] mb-1.5">
+                <label htmlFor="auth-mfa-code" className="block text-xs font-medium text-[#a3a8b8] mb-1.5">
                   Authenticator 6-Digit Code or Recovery Code
                 </label>
                 <div className="relative">
-                  <KeyRound size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748b]" />
+                  <KeyRound size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6c7388]" />
                   <input
                     id="auth-mfa-code"
                     type="text"
@@ -222,7 +220,7 @@ export function AuthScreen() {
                     value={mfaCode}
                     onChange={e => setMfaCode(e.target.value)}
                     placeholder="123456 or ABCD-1234"
-                    className="w-full bg-[#07070f] border border-white/10 rounded-lg pl-9 pr-3 py-2.5 text-xs font-mono text-white placeholder-[#64748b] focus:outline-none focus:border-[#6366f1]"
+                    className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl pl-9 pr-3 py-2.5 text-xs font-mono text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
                   />
                 </div>
               </div>
@@ -233,7 +231,7 @@ export function AuthScreen() {
                   setMfaCode('');
                   setError(null);
                 }}
-                className="text-xs text-[#94a3b8] hover:text-white"
+                className="text-xs text-[#a3a8b8] hover:text-[#f4f1ea]"
               >
                 Back to Sign In
               </button>
@@ -241,11 +239,11 @@ export function AuthScreen() {
           ) : mode === 'forgot' ? (
             <>
               <div>
-                <label htmlFor="auth-forgot-email" className="block text-xs font-medium text-[#94a3b8] mb-1.5">
+                <label htmlFor="auth-forgot-email" className="block text-xs font-medium text-[#a3a8b8] mb-1.5">
                   Account Email Address
                 </label>
                 <div className="relative">
-                  <Mail size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748b]" />
+                  <Mail size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6c7388]" />
                   <input
                     id="auth-forgot-email"
                     type="email"
@@ -253,7 +251,7 @@ export function AuthScreen() {
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full bg-[#07070f] border border-white/10 rounded-lg pl-9 pr-3 py-2.5 text-xs text-white placeholder-[#64748b] focus:outline-none focus:border-[#6366f1]"
+                    className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl pl-9 pr-3 py-2.5 text-xs text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
                   />
                 </div>
               </div>
@@ -261,8 +259,8 @@ export function AuthScreen() {
               {forgotRequested && (
                 <>
                   <div>
-                    <label htmlFor="auth-reset-token" className="block text-xs font-medium text-[#94a3b8] mb-1.5">
-                      Reset Token
+                    <label htmlFor="auth-reset-token" className="block text-xs font-medium text-[#a3a8b8] mb-1.5">
+                      Reset Code
                     </label>
                     <input
                       id="auth-reset-token"
@@ -270,12 +268,12 @@ export function AuthScreen() {
                       required
                       value={resetToken}
                       onChange={e => setResetToken(e.target.value)}
-                      placeholder="Paste single-use reset token"
-                      className="w-full bg-[#07070f] border border-white/10 rounded-lg px-3 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-[#6366f1]"
+                      placeholder="Paste single-use reset code"
+                      className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl px-3 py-2.5 text-xs font-mono text-[#f4f1ea] focus:outline-none focus:border-[#f0b232]"
                     />
                   </div>
                   <div>
-                    <label htmlFor="auth-reset-pw" className="block text-xs font-medium text-[#94a3b8] mb-1.5">
+                    <label htmlFor="auth-reset-pw" className="block text-xs font-medium text-[#a3a8b8] mb-1.5">
                       New Password (8-72 chars)
                     </label>
                     <input
@@ -287,7 +285,7 @@ export function AuthScreen() {
                       value={resetNewPassword}
                       onChange={e => setResetNewPassword(e.target.value)}
                       placeholder="Enter new password"
-                      className="w-full bg-[#07070f] border border-white/10 rounded-lg px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#6366f1]"
+                      className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl px-3 py-2.5 text-xs text-[#f4f1ea] focus:outline-none focus:border-[#f0b232]"
                     />
                   </div>
                 </>
@@ -301,7 +299,7 @@ export function AuthScreen() {
                   setError(null);
                   setInfoMessage(null);
                 }}
-                className="text-xs text-[#94a3b8] hover:text-white"
+                className="text-xs text-[#a3a8b8] hover:text-[#f4f1ea]"
               >
                 Back to Sign In
               </button>
@@ -311,11 +309,11 @@ export function AuthScreen() {
               {mode === 'signup' && (
                 <>
                   <div>
-                    <label htmlFor="auth-name" className="block text-xs font-medium text-[#94a3b8] mb-1.5">
+                    <label htmlFor="auth-name" className="block text-xs font-medium text-[#a3a8b8] mb-1.5">
                       Full Name
                     </label>
                     <div className="relative">
-                      <UserIcon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748b]" />
+                      <UserIcon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6c7388]" />
                       <input
                         id="auth-name"
                         type="text"
@@ -326,17 +324,17 @@ export function AuthScreen() {
                         value={name}
                         onChange={e => setName(e.target.value)}
                         placeholder="Enter your name"
-                        className="w-full bg-[#07070f] border border-white/10 rounded-lg pl-9 pr-3 py-2.5 text-xs text-white placeholder-[#64748b] focus:outline-none focus:border-[#6366f1]"
+                        className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl pl-9 pr-3 py-2.5 text-xs text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label htmlFor="auth-username" className="block text-xs font-medium text-[#94a3b8] mb-1.5">
+                    <label htmlFor="auth-username" className="block text-xs font-medium text-[#a3a8b8] mb-1.5">
                       Username
                     </label>
                     <div className="relative">
-                      <AtSign size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748b]" />
+                      <AtSign size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6c7388]" />
                       <input
                         id="auth-username"
                         type="text"
@@ -346,8 +344,8 @@ export function AuthScreen() {
                         autoComplete="username"
                         value={username}
                         onChange={e => setUsername(e.target.value)}
-                        placeholder="alphanumeric_handle"
-                        className="w-full bg-[#07070f] border border-white/10 rounded-lg pl-9 pr-3 py-2.5 text-xs text-white placeholder-[#64748b] focus:outline-none focus:border-[#6366f1]"
+                        placeholder="choose_a_handle"
+                        className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl pl-9 pr-3 py-2.5 text-xs text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
                       />
                     </div>
                   </div>
@@ -355,11 +353,11 @@ export function AuthScreen() {
               )}
 
               <div>
-                <label htmlFor="auth-email" className="block text-xs font-medium text-[#94a3b8] mb-1.5">
+                <label htmlFor="auth-email" className="block text-xs font-medium text-[#a3a8b8] mb-1.5">
                   Email Address
                 </label>
                 <div className="relative">
-                  <Mail size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748b]" />
+                  <Mail size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6c7388]" />
                   <input
                     id="auth-email"
                     type="email"
@@ -368,14 +366,14 @@ export function AuthScreen() {
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full bg-[#07070f] border border-white/10 rounded-lg pl-9 pr-3 py-2.5 text-xs text-white placeholder-[#64748b] focus:outline-none focus:border-[#6366f1]"
+                    className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl pl-9 pr-3 py-2.5 text-xs text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
                   />
                 </div>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="auth-password" className="block text-xs font-medium text-[#94a3b8]">
+                  <label htmlFor="auth-password" className="block text-xs font-medium text-[#a3a8b8]">
                     Password
                   </label>
                   {mode === 'login' && (
@@ -386,14 +384,14 @@ export function AuthScreen() {
                         setError(null);
                         setInfoMessage(null);
                       }}
-                      className="text-[11px] text-[#22d3ee] hover:underline"
+                      className="text-[11px] text-[#f0b232] hover:underline"
                     >
                       Forgot password?
                     </button>
                   )}
                 </div>
                 <div className="relative">
-                  <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748b]" />
+                  <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6c7388]" />
                   <input
                     id="auth-password"
                     type={showPassword ? 'text' : 'password'}
@@ -403,14 +401,14 @@ export function AuthScreen() {
                     autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                     value={password}
                     onChange={e => setPassword(e.target.value)}
-                    placeholder={mode === 'signup' ? 'Minimum 8 characters' : 'Enter password'}
-                    className="w-full bg-[#07070f] border border-white/10 rounded-lg pl-9 pr-10 py-2.5 text-xs text-white placeholder-[#64748b] focus:outline-none focus:border-[#6366f1]"
+                    placeholder={mode === 'signup' ? 'At least 8 characters' : 'Enter password'}
+                    className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl pl-9 pr-10 py-2.5 text-xs text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(s => !s)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748b] hover:text-white p-1"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6c7388] hover:text-[#f4f1ea] p-1.5"
                   >
                     {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                   </button>
@@ -422,16 +420,16 @@ export function AuthScreen() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-2.5 rounded-button bg-[#6366f1] text-white text-xs font-semibold hover:bg-[#6366f1]/90 shadow-[0_0_16px_rgba(99,102,241,0.45)] disabled:opacity-50 transition-all"
+            className="w-full py-2.5 rounded-xl bg-[#f0b232] hover:bg-[#ffd166] text-[#0a0a0f] text-xs font-bold shadow-[0_0_18px_rgba(240,178,50,0.4)] disabled:opacity-50 transition-all min-h-[42px]"
           >
             {submitting
-              ? 'Processing...'
+              ? 'Please wait...'
               : mfaChallengeToken
               ? 'Verify & Sign In'
               : mode === 'forgot'
               ? forgotRequested
                 ? 'Complete Password Reset'
-                : 'Request Reset Token'
+                : 'Send Reset Code'
               : mode === 'login'
               ? 'Sign In'
               : 'Create Account'}
@@ -448,14 +446,14 @@ export function AuthScreen() {
                   const res = await api.startWorkstationSession();
                   setUser(res.user);
                 } catch (err) {
-                  setError((err as Error).message || 'Local workstation session unavailable.');
+                  setError((err as Error).message || 'Quick local guest access unavailable.');
                 } finally {
                   setSubmitting(false);
                 }
               }}
-              className="w-full py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[#cbd5e1] text-xs font-medium transition-colors"
+              className="w-full py-2.5 rounded-xl bg-[#f4f1ea]/6 hover:bg-[#f4f1ea]/12 border border-[#f4f1ea]/12 text-[#ebe7de] text-xs font-medium transition-colors min-h-[40px]"
             >
-              Continue in Local Workstation Mode (Loopback Only)
+              Continue on This Computer (No Password)
             </button>
           )}
         </form>

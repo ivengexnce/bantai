@@ -27,8 +27,8 @@ cp .env.example .env
 | `VLLM_BASE_URL` | URL | `http://localhost:8000` | Local vLLM server URL. |
 | `DEFAULT_MODEL` | String | `qwen2.5:7b` | Fallback model name when unmapped. *(Note: `.env.example` also lists `BANTAI_DEFAULT_MODEL=bhai` for reference.)* |
 | `CLIENT_URLS` | CSV URLs | `http://localhost:3000,http://localhost:3001,http://localhost:8081,http://10.0.2.2:4000` | Allowed CORS origins in addition to built-in localhost/emulator origins. |
-| `ELEVENLABS_API_KEY` | String | `""` *(Optional)* | Server-side ElevenLabs key for `/api/voice/elevenlabs/tts`. |
-| `ELEVENLABS_MAX_CHARS_PER_USER_DAY` | Number | `20000` | Daily per-user character quota when using server-paid ElevenLabs TTS (bypassed only on BYOK header). |
+| `LOCAL_TTS_ENGINE` | String | `auto` | Local server speech engine mode (`auto`, `local`, or `browser`) — zero external API keys. |
+| `VOICE_MAX_CHARS_PER_USER_DAY` | Number | `100000` | Daily per-user character cap for server-side local WAV synthesis (`0` disables server TTS; client Web Speech stays unlimited). |
 | `REDIS_URL` | URI | `""` *(Optional)* | Optional `redis://` or `rediss://` URL for shared JWT revocations, agent plans, and quotas across multiple API instances. |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | Strings | Unset *(Dev outbox fallback)* | Optional SMTP credentials for password resets and approved agent emails; queues to `DATA_DIR/mail_outbox.jsonl` if unset. |
 | `BANTAI_LOCAL_WORKSTATION` | Boolean | `false` | Opt-in loopback-only workstation session (`POST /api/auth/workstation-session`) rejected for forwarded or non-loopback sockets. |
@@ -57,7 +57,6 @@ Firebase Admin SDK checks, in order: `security/serviceAccountKey.json`, `service
 | :--- | :--- | :--- | :--- |
 | `NEXT_PUBLIC_API_URL` | URL | `http://localhost:4000/api` | Base URL for backend REST and SSE calls (`frontend/web/next.config.mjs`). |
 | `PORT` | Number | `3001` | Port used by Next.js `dev` and `start` scripts (`package.json`). |
-| `NEXT_PUBLIC_ELEVENLABS_API_KEY` | String | Optional | Optional client key passed as `x-elevenlabs-key` if browser voice chooses ElevenLabs; never commit real keys to git. |
 
 ---
 

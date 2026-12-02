@@ -7,6 +7,7 @@ import { personalMemoryService } from '../services/memory/memory.service';
 import { ragService } from '../services/rag/rag.service';
 import { extractTextFromPdfBase64, PdfExtractionError } from '../services/rag/pdf_extractor';
 import { agentPlannerService } from '../services/agent/planner.service';
+import { actionAuditService } from '../services/agent/audit.service';
 import { sendInternalError, sendResourceError } from '../utils/security';
 import {
   CreateTaskSchema,
@@ -391,11 +392,22 @@ export class AssistantController {
         parsed.data.planId,
         parsed.data.stepIndex,
         req.user!.userId,
-        parsed.data.approved
+        parsed.data.approved,
+        parsed.data.modifiedParameters,
+        parsed.data.totpCode
       );
       return res.json({ success: true, data: plan });
     } catch (err) {
       return sendResourceError(res, 'AssistantController.approveAgentStep', err);
+    }
+  }
+
+  async getAgentAuditLogs(req: AuthenticatedRequest, res: Response) {
+    try {
+      const logs = await actionAuditService.listAuditLogs(req.user!.userId);
+      return res.json({ success: true, data: logs });
+    } catch (err) {
+      return sendInternalError(res, 'AssistantController.getAgentAuditLogs', err);
     }
   }
 }

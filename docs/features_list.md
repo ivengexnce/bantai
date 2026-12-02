@@ -68,7 +68,7 @@
 | Feature | Description | Status | Location / Endpoint |
 | :--- | :--- | :--- | :--- |
 | **On-Device Web Speech STT/TTS** | Browser SpeechRecognition (`en-IN` for Balanced, `en-US` otherwise), markdown/emoji cleaning, 160-char sentence chunking & Chromium keep-alive | Implemented | `frontend/web/src/lib/voiceEngine.ts` |
-| **Server-Side ElevenLabs Integration** | Neural TTS proxy with `AbortController` timeouts, `voiceId`/`modelId` path injection validation, 5,000-char caps, zero client key exposure | Hardened | `GET /api/voice/elevenlabs/voices`, `POST /tts` |
+| **Local OS Speech WAV Synthesis** | Zero-API-key server synthesis (`System.Speech` / `say` / `espeak-ng`) with safe stdin piping, `voiceId` regex checks, 5,000-char caps & browser fallback | Hardened | `GET /api/voice/voices`, `POST /api/voice/tts` |
 
 ---
 

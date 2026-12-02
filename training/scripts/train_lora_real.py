@@ -302,14 +302,21 @@ def main():
             per_device_eval_batch_size=args.batch_size,
             gradient_accumulation_steps=args.gradient_accumulation_steps,
             learning_rate=args.learning_rate,
+            lr_scheduler_type="cosine",
+            warmup_steps=12,
+            weight_decay=0.01,
             num_train_epochs=args.epochs,
-            logging_steps=1,
+            logging_steps=5,
             eval_strategy="epoch" if has_eval else "no",
+            save_strategy="epoch" if has_eval else "no",
+            save_total_limit=2 if has_eval else None,
+            load_best_model_at_end=has_eval,
+            metric_for_best_model="eval_loss" if has_eval else None,
+            greater_is_better=False if has_eval else None,
             bf16=compute_mode.use_bf16,
             fp16=compute_mode.use_fp16,
             use_cpu=(compute_mode.device == "cpu"),
             optim="paged_adamw_8bit" if compute_mode.use_4bit else "adamw_torch",
-            save_strategy="no",
             report_to="none",
             remove_unused_columns=False,
         )
@@ -330,10 +337,10 @@ def main():
         train_result = trainer.train()
         eval_metrics = trainer.evaluate() if has_eval else {}
 
-    os.makedirs(args.output_dir, exist_ok=True)
-    print(f"[5/5] Saving genuine LoRA adapter weights to {args.output_dir}...")
-    model.save_pretrained(args.output_dir)
-    tokenizer.save_pretrained(args.output_dir)
+        os.makedirs(args.output_dir, exist_ok=True)
+        print(f"[5/5] Saving genuine LoRA adapter weights to {args.output_dir}...")
+        trainer.model.save_pretrained(args.output_dir)
+        tokenizer.save_pretrained(args.output_dir)
 
     adapter_files = sorted(
         f for f in os.listdir(args.output_dir) if os.path.isfile(os.path.join(args.output_dir, f))
@@ -341,9 +348,10 @@ def main():
     manifest = {
         "status": "COMPLETED",
         "base_model": args.base_model,
-        "adapter_version": "bantai-v2.0-sovereign",
+        "adapter_version": "bantai-v2.1-sovereign",
         "train_loss": round(float(train_result.training_loss), 4),
         "eval_loss": round(float(eval_metrics["eval_loss"]), 4) if "eval_loss" in eval_metrics else None,
+        "best_eval_loss": round(float(trainer.state.best_metric), 4) if getattr(trainer.state, "best_metric", None) is not None else None,
         "completed_at": datetime.now(timezone.utc).isoformat(),
         "adapter_files": adapter_files,
         "vram_gb": compute_mode.vram_gb,

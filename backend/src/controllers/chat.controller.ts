@@ -14,7 +14,8 @@ import {
   MessageFeedbackSchema,
   FirestoreConversation,
   FirestoreMessage,
-  ChatStreamChunk
+  ChatStreamChunk,
+  ToolCallExecution
 } from '@bantai/shared';
 
 export class ChatController {
@@ -191,18 +192,24 @@ export class ChatController {
 
       const assistantMsgId = crypto.randomUUID();
       let assistantContent = '';
+      const recordedToolCalls = new Map<string, ToolCallExecution>();
 
-      // 4. Stream from self-hosted inference service
+      // 4. Stream from self-hosted inference service (with safe opt-in/default tool support)
       assistantContent = await inferenceService.streamChat(
         {
           conversationId,
+          userId,
           personalityMode: activeMode,
           modelId: activeModel,
           messages: history,
           contextAdditions,
-          userName
+          userName,
+          enableTools: parsed.data.enableTools ?? true
         },
         (chunk: ChatStreamChunk) => {
+          if (chunk.toolCall && (chunk.type === 'tool_call' || chunk.type === 'tool_result')) {
+            recordedToolCalls.set(chunk.toolCall.id, chunk.toolCall);
+          }
           if (!clientDisconnected && !res.writableEnded) {
             res.write(`data: ${JSON.stringify(chunk)}\n\n`);
           }
@@ -210,6 +217,7 @@ export class ChatController {
       );
 
       // 5. Save final Assistant Message to Firestore
+      const toolCallsArr = Array.from(recordedToolCalls.values());
       const assistantMessage: FirestoreMessage = {
         id: assistantMsgId,
         conversationId,
@@ -218,6 +226,7 @@ export class ChatController {
         content: assistantContent,
         personalityMode: activeMode,
         modelUsed: activeModel,
+        ...(toolCallsArr.length > 0 ? { toolCalls: toolCallsArr } : {}),
         createdAt: new Date().toISOString()
       };
       await firebaseFirestoreService.addMessage(assistantMessage);

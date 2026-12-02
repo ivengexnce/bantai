@@ -1,7 +1,8 @@
-import { ToolDefinition, TOOL_NAMES } from '@bantai/shared';
+import { ToolDefinition, TOOL_NAMES, TOOL_RISK_LEVELS, ToolRiskLevel } from '@bantai/shared';
 import { firebaseFirestoreService } from '../database/firebase.service';
 import { ragService } from '../rag/rag.service';
 import { buildEmlDocument, mailerService } from '../mail/mailer.service';
+import { buildPreFlightPreview, resolveRiskLevel } from './audit.service';
 import crypto from 'crypto';
 import { evaluateSafeMathExpression, executeInIsolatedSubprocess } from './safe_eval';
 
@@ -236,7 +237,10 @@ export class ToolRegistryService {
   }
 
   register(def: ToolDefinition) {
-    this.tools.set(def.name, def);
+    this.tools.set(def.name, {
+      ...def,
+      riskLevel: def.riskLevel || TOOL_RISK_LEVELS[def.name] || 'low'
+    });
   }
 
   getTool(name: string): ToolDefinition | undefined {
@@ -245,6 +249,32 @@ export class ToolRegistryService {
 
   getAllTools(): ToolDefinition[] {
     return Array.from(this.tools.values());
+  }
+
+  getPreviewSummary(name: string, args: Record<string, unknown>): string {
+    return buildPreFlightPreview(name, args);
+  }
+
+  getRiskLevel(name: string, args?: Record<string, unknown>): ToolRiskLevel {
+    return resolveRiskLevel(name, args);
+  }
+
+  getOllamaToolsSchema(): Array<{
+    type: 'function';
+    function: {
+      name: string;
+      description: string;
+      parameters: ToolDefinition['parameters'];
+    };
+  }> {
+    return this.getAllTools().map(t => ({
+      type: 'function',
+      function: {
+        name: t.name,
+        description: t.description,
+        parameters: t.parameters
+      }
+    }));
   }
 
   /**

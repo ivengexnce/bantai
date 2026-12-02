@@ -43,7 +43,7 @@ services:
       OLLAMA_BASE_URL: http://ollama-inference:11434
       # SEC-002: Strong random JWT_SECRET required in production (`openssl rand -hex 64`)
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env or Docker secrets}
-      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      LOCAL_TTS_ENGINE: ${LOCAL_TTS_ENGINE:-auto}
     security_opt:
       - no-new-privileges:true
     cap_drop:

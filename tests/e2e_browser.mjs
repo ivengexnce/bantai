@@ -51,7 +51,7 @@ function scanNextChunksForSecrets() {
         if (entry.name.endsWith('.map')) mapFiles.push(full);
         if (entry.name.endsWith('.js')) {
           const content = fs.readFileSync(full, 'utf8');
-          if (/NEXT_PUBLIC_ELEVENLABS_API_KEY|sk-[A-Za-z0-9]{20,}|bantai-super-secret|BantaiPassword2026!/.test(content)) {
+          if (/sk-[A-Za-z0-9]{20,}|sk_[a-f0-9]{24,}|bantai-super-secret|BantaiPassword2026!/.test(content)) {
             suspicious.push(full);
           }
         }

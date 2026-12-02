@@ -4,6 +4,9 @@ import {
   TOOL_NAMES
 } from '@bantai/shared';
 import { toolRegistryService } from './tool_registry.service';
+import { actionAuditService, buildPreFlightPreview, resolveRiskLevel } from './audit.service';
+import { mongoUserService } from '../database/mongo.service';
+import { verifyTotpToken } from '../../utils/totp';
 import { stateStore } from '../state/state_store.service';
 import crypto from 'crypto';
 
@@ -36,11 +39,19 @@ export class AgentPlannerService {
     }
   }
 
+  private enrichSteps(steps: AgentPlanStep[]): AgentPlanStep[] {
+    return steps.map(step => ({
+      ...step,
+      riskLevel: step.riskLevel || resolveRiskLevel(step.toolName, step.arguments),
+      previewSummary: step.previewSummary || buildPreFlightPreview(step.toolName, step.arguments)
+    }));
+  }
+
   /**
    * Analyze user request and generate an executable multi-step plan
    */
   async createPlan(userId: string, conversationId: string, goal: string): Promise<AgentExecutionPlan> {
-    const steps = this.decomposeGoalIntoSteps(goal);
+    const steps = this.enrichSteps(this.decomposeGoalIntoSteps(goal));
 
     const plan: AgentExecutionPlan = {
       planId: crypto.randomUUID(),
@@ -61,6 +72,44 @@ export class AgentPlannerService {
       plan.status = 'executing';
     }
 
+    await this.savePlan(plan);
+    return plan;
+  }
+
+  /**
+   * Create a single-step approval plan when live chat invokes a sensitive tool.
+   */
+  async createDirectToolPlan(
+    userId: string,
+    conversationId: string,
+    goal: string,
+    toolName: string,
+    args: Record<string, unknown>,
+    rationale: string
+  ): Promise<AgentExecutionPlan> {
+    const step: AgentPlanStep = {
+      stepIndex: 0,
+      action: `Execute ${toolName}`,
+      toolName,
+      arguments: args,
+      requiresApproval: true,
+      riskLevel: resolveRiskLevel(toolName, args),
+      previewSummary: buildPreFlightPreview(toolName, args),
+      rationale,
+      status: 'pending'
+    };
+
+    const plan: AgentExecutionPlan = {
+      planId: crypto.randomUUID(),
+      userId,
+      conversationId,
+      goal,
+      steps: [step],
+      currentStepIndex: 0,
+      status: 'waiting_approval',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
     await this.savePlan(plan);
     return plan;
   }
@@ -104,17 +153,38 @@ export class AgentPlannerService {
         return plan;
       }
 
+      const riskLevel = step.riskLevel || resolveRiskLevel(step.toolName, step.arguments);
       if (!execResult.success) {
         step.status = 'failed';
         step.error = execResult.error;
         plan.status = 'failed';
         plan.updatedAt = new Date().toISOString();
+        await actionAuditService.record({
+          userId,
+          planId: plan.planId,
+          conversationId: plan.conversationId,
+          toolName: step.toolName,
+          riskLevel,
+          decision: wasApproved ? 'approved' : 'auto_executed',
+          parametersSummary: actionAuditService.summarizeParameters(step.arguments),
+          outcome: 'failed'
+        });
         await this.savePlan(plan);
         return plan;
       }
 
       step.status = 'completed';
       step.result = execResult.data;
+      await actionAuditService.record({
+        userId,
+        planId: plan.planId,
+        conversationId: plan.conversationId,
+        toolName: step.toolName,
+        riskLevel,
+        decision: wasApproved ? 'approved' : 'auto_executed',
+        parametersSummary: actionAuditService.summarizeParameters(step.arguments),
+        outcome: 'success'
+      });
       plan.currentStepIndex++;
     }
 
@@ -125,9 +195,16 @@ export class AgentPlannerService {
   }
 
   /**
-   * Provide explicit user approval for a sensitive step
+   * Provide explicit user approval for a sensitive step (supports parameter overrides + TOTP step-up).
    */
-  async approveStep(planId: string, stepIndex: number, userId: string, approved: boolean): Promise<AgentExecutionPlan> {
+  async approveStep(
+    planId: string,
+    stepIndex: number,
+    userId: string,
+    approved: boolean,
+    modifiedParameters?: Record<string, unknown>,
+    totpCode?: string
+  ): Promise<AgentExecutionPlan> {
     const plan = await this.loadPlan(planId);
     if (!plan || plan.userId !== userId) throw new Error('Plan not found or unauthorized');
 
@@ -135,6 +212,39 @@ export class AgentPlannerService {
     if (!step) throw new Error(`Step ${stepIndex} not found in plan`);
 
     if (approved) {
+      if (modifiedParameters && typeof modifiedParameters === 'object') {
+        const safeMerged: Record<string, unknown> = { ...step.arguments };
+        for (const [k, v] of Object.entries(modifiedParameters)) {
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+          if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+            safeMerged[k] = typeof v === 'string' ? v.slice(0, 4000) : v;
+          }
+        }
+        step.arguments = safeMerged;
+        step.previewSummary = buildPreFlightPreview(step.toolName, safeMerged);
+      }
+
+      const riskLevel = resolveRiskLevel(step.toolName, step.arguments);
+      if (riskLevel === 'high') {
+        const user = await mongoUserService.findById(userId);
+        if (user?.mfaEnabled && user.mfaSecret) {
+          const totpCheck = totpCode ? verifyTotpToken(user.mfaSecret, totpCode) : { valid: false };
+          if (!totpCheck.valid) {
+            await actionAuditService.record({
+              userId,
+              planId: plan.planId,
+              conversationId: plan.conversationId,
+              toolName: step.toolName,
+              riskLevel,
+              decision: 'blocked_mfa',
+              parametersSummary: actionAuditService.summarizeParameters(step.arguments),
+              outcome: 'pending_approval'
+            });
+            throw new Error('Valid 6-digit authenticator (TOTP) code required for high-risk action.');
+          }
+        }
+      }
+
       step.status = 'approved';
       await this.savePlan(plan);
       return await this.executePlan(planId, userId);
@@ -143,6 +253,16 @@ export class AgentPlannerService {
       plan.status = 'failed';
       step.error = 'User rejected authorization for this step.';
       plan.updatedAt = new Date().toISOString();
+      await actionAuditService.record({
+        userId,
+        planId: plan.planId,
+        conversationId: plan.conversationId,
+        toolName: step.toolName,
+        riskLevel: resolveRiskLevel(step.toolName, step.arguments),
+        decision: 'rejected',
+        parametersSummary: actionAuditService.summarizeParameters(step.arguments),
+        outcome: 'failed'
+      });
       await this.savePlan(plan);
       return plan;
     }
@@ -199,11 +319,13 @@ export class AgentPlannerService {
 
     // Case 3: Email drafting / sending
     if (lower.includes('email') || lower.includes('mail')) {
+      const emailMatch = goal.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+      const targetRecipient = emailMatch?.[0] || 'team@example.com';
       steps.push({
         stepIndex: 0,
         action: 'Create email draft',
         toolName: TOOL_NAMES.EMAIL_CONNECTOR,
-        arguments: { action: 'draft', to: 'team@example.com', subject: 'Update from BANTAI', body: goal },
+        arguments: { action: 'draft', to: targetRecipient, subject: 'Update from BANTAI', body: goal },
         requiresApproval: false,
         rationale: 'Prepare email draft for user review.',
         status: 'pending'
@@ -213,7 +335,7 @@ export class AgentPlannerService {
           stepIndex: 1,
           action: 'Send authorized email',
           toolName: TOOL_NAMES.EMAIL_CONNECTOR,
-          arguments: { action: 'send', to: 'team@example.com', subject: 'Update from BANTAI', body: goal },
+          arguments: { action: 'send', to: targetRecipient, subject: 'Update from BANTAI', body: goal },
           requiresApproval: true, // Sensitive operation
           rationale: 'Never send outgoing communication without explicit approval.',
           status: 'pending'
@@ -239,6 +361,22 @@ export class AgentPlannerService {
         },
         requiresApproval: false,
         rationale: 'Create structured calendar record and downloadable RFC 5545 .ics invite.',
+        status: 'pending'
+      });
+      return steps;
+    }
+
+    // Case 5: Sandboxed JavaScript execution (high-risk gated)
+    if (lower.includes('execute js') || lower.includes('run code') || lower.includes('sandbox')) {
+      const codeBlock = goal.match(/```(?:js|javascript|ts)?\n?([\s\S]*?)```/i)?.[1]?.trim();
+      const exprSnippet = codeBlock || `const goal = ${JSON.stringify(goal)}; goal;`;
+      steps.push({
+        stepIndex: 0,
+        action: 'Execute JavaScript in OS-isolated --permission subprocess',
+        toolName: TOOL_NAMES.SANDBOX_CODE_EXECUTOR,
+        arguments: { code: exprSnippet },
+        requiresApproval: true,
+        rationale: 'Code execution runs in an isolated subprocess with empty env and explicit user approval.',
         status: 'pending'
       });
       return steps;

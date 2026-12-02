@@ -10,30 +10,35 @@ module.exports = {
     extend: {
       colors: {
         bantai: {
-          base: '#07070f',
-          raised: '#0f0f1a',
-          float: '#16162a',
-          indigo: '#6366f1',
-          cyan: '#22d3ee',
+          base: '#0a0a0f',
+          raised: '#11121a',
+          float: '#171925',
+          autoBlack: '#181a24',
+          marigold: '#f0b232',
+          indigo: '#f0b232',
+          cyan: '#fbbf24',
           amber: '#f59e0b',
           red: '#ef4444',
-          emerald: '#10b981'
+          emerald: '#10b981',
+          ink: '#f4f1ea'
         }
       },
       fontFamily: {
-        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        display: ['"Space Grotesk"', '"Plus Jakarta Sans"', 'sans-serif'],
+        sans: ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
       },
       borderRadius: {
         card: '16px',
-        button: '8px',
-        bubble: '24px'
+        button: '10px',
+        bubble: '22px'
       },
       boxShadow: {
-        'glow-indigo': '0 0 24px -4px rgba(99, 102, 241, 0.45)',
-        'glow-cyan': '0 0 24px -4px rgba(34, 211, 238, 0.45)',
-        'glow-amber': '0 0 24px -4px rgba(245, 158, 11, 0.45)',
-        'glow-red': '0 0 24px -4px rgba(239, 68, 68, 0.45)'
+        'glow-marigold': '0 0 24px -4px rgba(240, 178, 50, 0.42)',
+        'glow-indigo': '0 0 24px -4px rgba(240, 178, 50, 0.38)',
+        'glow-cyan': '0 0 24px -4px rgba(251, 191, 36, 0.35)',
+        'glow-amber': '0 0 24px -4px rgba(245, 158, 11, 0.42)',
+        'glow-red': '0 0 24px -4px rgba(239, 68, 68, 0.42)'
       },
       animation: {
         'cursor-blink': 'cursor-blink 1s steps(1) infinite'

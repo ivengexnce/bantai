@@ -3,9 +3,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { api } from '../../lib/api';
+import { AutoPanoramaStage } from '../auto/AutoPanoramaStage';
 import { FirestoreKnowledgeDoc, FirestoreMemory, MemoryCategory } from '@bantai/shared';
 import {
-  Brain,
+  BookOpen,
   Search,
   Trash2,
   Plus,
@@ -17,11 +18,11 @@ import {
 } from 'lucide-react';
 
 const CATEGORY_COLORS: Record<MemoryCategory, { bg: string; text: string; border: string }> = {
-  preference: { bg: 'bg-[#6366f1]/10', text: 'text-[#6366f1]', border: 'border-[#6366f1]/30' },
-  fact: { bg: 'bg-[#22d3ee]/10', text: 'text-[#22d3ee]', border: 'border-[#22d3ee]/30' },
-  project: { bg: 'bg-emerald-500/10', text: 'text-emerald-400', border: 'border-emerald-500/30' },
-  goal: { bg: 'bg-amber-500/10', text: 'text-amber-400', border: 'border-amber-500/30' },
-  instruction: { bg: 'bg-rose-500/10', text: 'text-rose-400', border: 'border-rose-500/30' }
+  preference: { bg: 'bg-[#f0b232]/12', text: 'text-[#f0b232]', border: 'border-[#f0b232]/35' },
+  fact: { bg: 'bg-[#38bdf8]/12', text: 'text-[#7dd3fc]', border: 'border-[#38bdf8]/35' },
+  project: { bg: 'bg-[#10b981]/12', text: 'text-[#10b981]', border: 'border-[#10b981]/35' },
+  goal: { bg: 'bg-[#fbbf24]/12', text: 'text-[#fbbf24]', border: 'border-[#fbbf24]/35' },
+  instruction: { bg: 'bg-[#ef4444]/12', text: 'text-[#fca5a5]', border: 'border-[#ef4444]/35' }
 };
 
 export function MemoryView() {
@@ -41,7 +42,7 @@ export function MemoryView() {
   useEffect(() => {
     api.getMemories()
       .then(setMemories)
-      .catch(err => setErrorMsg((err as Error).message || 'Failed to fetch memories.'));
+      .catch(err => setErrorMsg((err as Error).message || 'Failed to load saved notes.'));
     api.getKnowledgeDocs()
       .then(setDocs)
       .catch(() => {});
@@ -56,7 +57,7 @@ export function MemoryView() {
     const isPdf = /\.pdf$/i.test(safeName) || file.type === 'application/pdf';
 
     if (isPdf && file.size > 1400 * 1024) {
-      setErrorMsg('PDF files are capped at 1.4 MB to keep local indexing fast.');
+      setErrorMsg('PDF files are capped at 1.4 MB to keep local search fast.');
       e.target.value = '';
       return;
     }
@@ -85,9 +86,9 @@ export function MemoryView() {
         created = await api.uploadKnowledgeDoc(safeName, text, 'text/plain');
       }
       setDocs(prev => [created, ...prev]);
-      setDocStatus(`Indexed "${created.originalName}" (${created.chunkCount} searchable chunks).`);
+      setDocStatus(`Saved "${created.originalName}" (${created.chunkCount} searchable sections).`);
     } catch (err) {
-      setErrorMsg((err as Error).message || 'Failed to index document.');
+      setErrorMsg((err as Error).message || 'Failed to save document.');
     } finally {
       setUploadingDoc(false);
       e.target.value = '';
@@ -102,7 +103,7 @@ export function MemoryView() {
       const hits = await api.queryKnowledge(ragQuery.trim(), 4);
       setRagResults(hits);
     } catch (err) {
-      setErrorMsg((err as Error).message || 'Knowledge search failed.');
+      setErrorMsg((err as Error).message || 'Document search failed.');
     }
   };
 
@@ -131,7 +132,7 @@ export function MemoryView() {
       await api.deleteMemory(id);
       setMemories(prev => prev.filter(m => m.id !== id));
     } catch (err) {
-      setErrorMsg((err as Error).message || 'Failed to delete memory.');
+      setErrorMsg((err as Error).message || 'Failed to remove note.');
     }
   };
 
@@ -142,37 +143,39 @@ export function MemoryView() {
   );
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#07070f] text-white p-4 sm:p-6 overflow-y-auto">
-      <div className="max-w-5xl mx-auto w-full space-y-6">
-        {/* Top Header & Search Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/5 pb-5">
+    <div className="flex-1 flex flex-col h-full bg-[#0a0a0f] asphalt-grain text-[#f4f1ea] p-4 sm:p-6 overflow-y-auto">
+      <div className="max-w-5xl mx-auto w-full space-y-6 pb-8">
+        {/* Header & Controls */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#f4f1ea]/8 pb-5">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <Brain size={18} className="text-[#6366f1]" />
-              <h2 className="text-base font-bold text-white tracking-tight">Sovereign Memory Store</h2>
+              <BookOpen size={18} className="text-[#f0b232]" />
+              <h2 className="font-display text-base font-bold text-[#f4f1ea] tracking-tight">
+                Sovereign Memory Store
+              </h2>
             </div>
-            <p className="text-xs text-[#64748b]">
-              User-isolated persistent facts, preferences, and instructions.
+            <p className="text-xs text-[#a3a8b8]">
+              Personal facts, preferences, and uploaded PDFs that stay on your account so BANTAI remembers them for you.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative w-full sm:w-64">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748b]" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6c7388]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Filter memories, facts..."
+                placeholder="Filter saved notes..."
                 aria-label="Filter memories"
-                className="w-full bg-[#0f0f1a] border border-white/10 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-[#64748b] focus:outline-none focus:border-[#6366f1]"
+                className="w-full bg-[#11121a] border border-[#f4f1ea]/12 rounded-xl pl-8 pr-3 py-2 text-xs text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
               />
             </div>
 
             <button
               type="button"
               onClick={() => setIsAdding(v => !v)}
-              className="px-3 py-1.5 rounded-button bg-[#6366f1] text-white text-xs font-medium hover:bg-[#6366f1]/90 shadow-[0_0_14px_rgba(99,102,241,0.4)] transition-all flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-xl bg-[#f0b232] hover:bg-[#ffd166] text-[#0a0a0f] text-xs font-bold shadow-[0_0_14px_rgba(240,178,50,0.35)] transition-all flex items-center gap-1.5 min-h-[38px]"
             >
               <Plus size={14} />
               <span>Add Memory</span>
@@ -180,17 +183,26 @@ export function MemoryView() {
           </div>
         </div>
 
+        {uploadingDoc && (
+          <AutoPanoramaStage
+            phase="rag"
+            compact
+            headline="Reading & indexing your document..."
+            subtitle="Splitting pages into searchable local snippets"
+          />
+        )}
+
         {errorMsg && (
           <div
             role="alert"
-            className="flex items-center gap-2 p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300"
+            className="flex items-center gap-2 p-3 rounded-xl bg-[#ef4444]/12 border border-[#ef4444]/35 text-xs text-[#fca5a5]"
           >
-            <AlertCircle size={14} className="text-rose-400 shrink-0" />
+            <AlertCircle size={14} className="text-[#ef4444] shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        {/* Add Memory Drawer */}
+        {/* Add Memory Form */}
         <AnimatePresence>
           {isAdding && (
             <motion.form
@@ -198,15 +210,15 @@ export function MemoryView() {
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
               onSubmit={handleAdd}
-              className="p-4 rounded-card surface-raised border border-[#6366f1]/30 space-y-3 overflow-hidden"
+              className="p-4 rounded-2xl surface-raised border border-[#f0b232]/35 space-y-3 overflow-hidden"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-white">New Persistent Memory Record</span>
+                <span className="text-xs font-semibold text-[#f4f1ea]">Save a New Detail</span>
                 <select
                   aria-label="Memory category"
                   value={newCategory}
                   onChange={e => setNewCategory(e.target.value as MemoryCategory)}
-                  className="bg-[#16162a] border border-white/10 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-[#6366f1]"
+                  className="bg-[#171925] border border-[#f4f1ea]/12 rounded-lg px-2.5 py-1 text-xs text-[#f4f1ea] focus:outline-none focus:border-[#f0b232]"
                 >
                   <option value="preference">Preference</option>
                   <option value="fact">Fact</option>
@@ -220,37 +232,37 @@ export function MemoryView() {
                 value={newContent}
                 onChange={e => setNewContent(e.target.value)}
                 maxLength={5000}
-                placeholder="E.g., User prefers TypeScript strict mode and local RTX A2000 hardware execution..."
+                placeholder="E.g., Keep replies concise in mixed Hinglish and English, and remind me about vegetarian recipes."
                 rows={2}
-                className="w-full bg-[#07070f] border border-white/10 rounded-lg p-2.5 text-xs text-white placeholder-[#64748b] focus:outline-none focus:border-[#6366f1]"
+                className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl p-2.5 text-xs text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
               />
 
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsAdding(false)}
-                  className="px-3 py-1.5 rounded-button bg-white/5 text-xs text-[#94a3b8] hover:text-white"
+                  className="px-3 py-1.5 rounded-lg bg-[#f4f1ea]/6 text-xs text-[#a3a8b8] hover:text-[#f4f1ea]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={!newContent.trim()}
-                  className="px-4 py-1.5 rounded-button bg-[#6366f1] text-xs font-semibold text-white disabled:opacity-40"
+                  className="px-4 py-1.5 rounded-lg bg-[#f0b232] hover:bg-[#ffd166] text-xs font-bold text-[#0a0a0f] disabled:opacity-40"
                 >
-                  Save Record
+                  Save Note
                 </button>
               </div>
             </motion.form>
           )}
         </AnimatePresence>
 
-        {/* Memory Cards Grid */}
+        {/* Saved Memories Grid */}
         {filtered.length === 0 ? (
-          <div className="p-8 rounded-card surface-raised border-dashed border-white/10 text-center space-y-2">
-            <p className="text-sm font-semibold text-white">No memory records saved yet.</p>
-            <p className="text-xs text-[#64748b]">
-              Use the &quot;Add Memory&quot; button above to save a personal preference, fact, or instruction.
+          <div className="p-8 rounded-2xl surface-raised border-dashed border-[#f4f1ea]/12 text-center space-y-2">
+            <p className="text-sm font-semibold text-[#f4f1ea]">No saved notes yet.</p>
+            <p className="text-xs text-[#a3a8b8]">
+              Use &quot;Add Memory&quot; above to store preferences or facts you want BANTAI to remember.
             </p>
           </div>
         ) : (
@@ -263,7 +275,7 @@ export function MemoryView() {
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: idx * 0.04, duration: 0.2 }}
-                  className="p-4 rounded-card surface-raised flex flex-col justify-between group hover:border-[#6366f1]/30 transition-all space-y-3"
+                  className="p-4 rounded-2xl surface-raised flex flex-col justify-between group hover:border-[#f0b232]/35 transition-all space-y-3"
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
@@ -275,19 +287,19 @@ export function MemoryView() {
                       <button
                         type="button"
                         onClick={() => handleDelete(item.id)}
-                        className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 p-1 rounded hover:bg-rose-500/15 text-rose-400 transition-all"
+                        className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 p-1 rounded hover:bg-[#ef4444]/15 text-[#fca5a5] transition-all"
                         aria-label="Delete memory record"
                       >
                         <Trash2 size={14} />
                       </button>
                     </div>
 
-                    <p className="text-xs text-[#e2e8f0] leading-relaxed line-clamp-4">
+                    <p className="text-xs text-[#ebe7de] leading-relaxed line-clamp-4">
                       {item.content}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#64748b] pt-2 border-t border-white/5">
+                  <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#6c7388] pt-2 border-t border-[#f4f1ea]/6">
                     <Clock size={11} />
                     <span>{new Date(item.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                   </div>
@@ -297,16 +309,16 @@ export function MemoryView() {
           </div>
         )}
 
-        {/* Knowledge Documents & Hybrid Search (TXT / MD / JSON / CSV / PDF) */}
-        <div className="pt-4 border-t border-white/5 space-y-4">
+        {/* Uploaded Documents & Search */}
+        <div className="pt-4 border-t border-[#f4f1ea]/8 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <FileText size={16} className="text-[#22d3ee]" />
-                <h3 className="text-sm font-bold text-white">Personal Knowledge Documents ({docs.length})</h3>
+                <FileText size={16} className="text-[#f0b232]" />
+                <h3 className="text-sm font-bold text-[#f4f1ea]">Personal Knowledge Documents ({docs.length})</h3>
               </div>
-              <p className="text-xs text-[#64748b]">
-                Upload .pdf (up to 1.4 MB), .txt, .md, .csv, or .json notes to ground replies automatically.
+              <p className="text-xs text-[#a3a8b8]">
+                Upload PDFs (up to 1.4 MB) or text notes so BANTAI can find answers directly from your files.
               </p>
             </div>
 
@@ -322,16 +334,16 @@ export function MemoryView() {
                 type="button"
                 disabled={uploadingDoc}
                 onClick={() => docInputRef.current?.click()}
-                className="px-3.5 py-1.5 rounded-button bg-[#22d3ee]/15 hover:bg-[#22d3ee]/25 border border-[#22d3ee]/40 text-[#22d3ee] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                className="px-3.5 py-2 rounded-xl bg-[#f0b232]/15 hover:bg-[#f0b232]/25 border border-[#f0b232]/40 text-[#ffd166] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 min-h-[38px]"
               >
                 <Upload size={13} />
-                <span>{uploadingDoc ? 'Indexing...' : 'Upload Document / PDF'}</span>
+                <span>{uploadingDoc ? 'Reading...' : 'Upload Document / PDF'}</span>
               </button>
             </div>
           </div>
 
           {docStatus && (
-            <div className="p-2.5 rounded-lg bg-[#10b981]/10 border border-[#10b981]/30 text-xs text-[#6ee7b7] flex items-center gap-2">
+            <div className="p-2.5 rounded-xl bg-[#10b981]/12 border border-[#10b981]/35 text-xs text-[#6ee7b7] flex items-center gap-2">
               <CheckCircle2 size={14} className="shrink-0" />
               <span>{docStatus}</span>
             </div>
@@ -342,12 +354,12 @@ export function MemoryView() {
               {docs.map(doc => (
                 <div key={doc.id} className="p-3 rounded-xl surface-raised space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-white truncate">{doc.originalName}</span>
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#22d3ee]/10 text-[#22d3ee]">
-                      {doc.chunkCount} chunks
+                    <span className="text-xs font-semibold text-[#f4f1ea] truncate">{doc.originalName}</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#f0b232]/15 text-[#ffd166]">
+                      {doc.chunkCount} parts
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#94a3b8] line-clamp-2">{doc.summary}</p>
+                  <p className="text-[11px] text-[#a3a8b8] line-clamp-2">{doc.summary}</p>
                 </div>
               ))}
             </div>
@@ -358,14 +370,14 @@ export function MemoryView() {
               type="text"
               value={ragQuery}
               onChange={e => setRagQuery(e.target.value)}
-              placeholder="Test hybrid keyword + semantic search over uploaded docs..."
+              placeholder="Search inside your uploaded PDFs and notes..."
               aria-label="Search uploaded knowledge documents"
-              className="flex-1 bg-[#0f0f1a] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-[#64748b] focus:outline-none focus:border-[#22d3ee]"
+              className="flex-1 bg-[#11121a] border border-[#f4f1ea]/12 rounded-xl px-3 py-2 text-xs text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
             />
             <button
               type="submit"
               disabled={!ragQuery.trim()}
-              className="px-3.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-medium text-white disabled:opacity-40"
+              className="px-4 py-2 rounded-xl bg-[#f4f1ea]/8 hover:bg-[#f4f1ea]/14 text-xs font-medium text-[#f4f1ea] disabled:opacity-40"
             >
               Search Docs
             </button>
@@ -374,12 +386,12 @@ export function MemoryView() {
           {ragResults.length > 0 && (
             <div className="space-y-2">
               {ragResults.map((hit, i) => (
-                <div key={i} className="p-3 rounded-lg bg-[#0f0f1a] border border-[#22d3ee]/20 text-xs space-y-1">
-                  <div className="flex items-center justify-between font-mono text-[10px] text-[#22d3ee]">
+                <div key={i} className="p-3 rounded-xl bg-[#11121a] border border-[#f0b232]/25 text-xs space-y-1">
+                  <div className="flex items-center justify-between font-mono text-[10px] text-[#f0b232]">
                     <span>{hit.filename}</span>
-                    <span>score: {hit.score}</span>
+                    <span>match: {hit.score}</span>
                   </div>
-                  <p className="text-[#e2e8f0] leading-relaxed">{hit.text}</p>
+                  <p className="text-[#ebe7de] leading-relaxed">{hit.text}</p>
                 </div>
               ))}
             </div>

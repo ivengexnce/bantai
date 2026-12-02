@@ -2,12 +2,21 @@ import {
   PersonalityMode,
   ChatStreamChunk,
   getSystemPromptForMode,
-  FirestoreMessage
+  FirestoreMessage,
+  InferenceBackend,
+  TOOL_NAMES
 } from '@bantai/shared';
+import crypto from 'crypto';
 import { config } from '../../config/env';
+import { stateStore } from '../state/state_store.service';
+import { OLLAMA_MODEL_OVERRIDE_KEY } from '../learning/governance.service';
+import { toolRegistryService } from '../agent/tool_registry.service';
+import { agentPlannerService } from '../agent/planner.service';
+import { actionAuditService, resolveRiskLevel } from '../agent/audit.service';
 
 export interface ChatInferenceParams {
   conversationId: string;
+  userId?: string;
   personalityMode: PersonalityMode;
   modelId: string;
   messages: FirestoreMessage[];
@@ -15,6 +24,7 @@ export interface ChatInferenceParams {
   temperature?: number;
   maxTokens?: number;
   userName?: string;
+  enableTools?: boolean;
 }
 
 /**
@@ -86,10 +96,156 @@ export class InferenceService {
       }
     }
 
+    if (this.activeProvider === 'vllm') {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 2000);
+        const healthRes = await fetch(`${config.vllmBaseUrl}/health`, { signal: controller.signal });
+        clearTimeout(timeout);
+        let availableModels: string[] = [];
+        if (healthRes.ok) {
+          try {
+            const modelsRes = await fetch(`${config.vllmBaseUrl}/v1/models`);
+            if (modelsRes.ok) {
+              const body = (await modelsRes.json()) as { data?: Array<{ id: string }> };
+              availableModels = body.data?.map(m => m.id) || [];
+            }
+          } catch {
+            // /v1/models is optional metadata
+          }
+        }
+        return { provider: 'vllm', isAlive: healthRes.ok, availableModels };
+      } catch (err: unknown) {
+        return {
+          provider: 'vllm',
+          isAlive: false,
+          availableModels: [],
+          error: `vLLM not reachable at ${config.vllmBaseUrl}: ${(err as Error).message}`
+        };
+      }
+    }
+
     return {
       provider: 'local_engine',
       isAlive: true,
       availableModels: ['qwen2.5:7b-bantai-specialized', 'qwen2.5:3b-bantai-specialized']
+    };
+  }
+
+  private resolveTargetModel(requestedModelId: string): string {
+    const MODEL_BASE_MAP: Record<string, string> = {
+      chhotu: 'bantai-chhotu',
+      bhai: 'bantai-bhai',
+      'qwen2.5:7b': 'bantai-bhai',
+      'qwen2.5:3b': 'bantai-chhotu',
+      'bantai-bhai': 'bantai-bhai',
+      'bantai-chhotu': 'bantai-chhotu'
+    };
+    const mappedBase = MODEL_BASE_MAP[requestedModelId] || requestedModelId || config.defaultModel;
+    const promotedOverride = stateStore.getSync<string>(`${OLLAMA_MODEL_OVERRIDE_KEY}${mappedBase}`);
+    return promotedOverride || mappedBase;
+  }
+
+  private async handleDetectedToolCall(
+    toolName: string,
+    rawArgs: Record<string, unknown>,
+    params: ChatInferenceParams,
+    onChunk: (chunk: ChatStreamChunk) => void
+  ): Promise<{ executed: boolean; summaryText: string; resultData?: unknown; planId?: string }> {
+    const userId = params.userId!;
+    const def = toolRegistryService.getTool(toolName);
+    if (!def) {
+      return { executed: false, summaryText: `Tool '${toolName}' is not registered.` };
+    }
+
+    const riskLevel = resolveRiskLevel(toolName, rawArgs);
+    const previewSummary = toolRegistryService.getPreviewSummary(toolName, rawArgs);
+    const callId = crypto.randomUUID();
+    const startedAt = new Date().toISOString();
+
+    if (def.requiresApproval || riskLevel === 'high') {
+      const plan = await agentPlannerService.createDirectToolPlan(
+        userId,
+        params.conversationId,
+        `In-chat action request: ${previewSummary}`,
+        toolName,
+        rawArgs,
+        'Sensitive action initiated during conversation; requires explicit approval before dispatch.'
+      );
+
+      onChunk({
+        type: 'tool_call',
+        planId: plan.planId,
+        toolCall: {
+          id: callId,
+          toolName,
+          parameters: rawArgs,
+          status: 'requires_approval',
+          riskLevel,
+          planId: plan.planId,
+          stepIndex: 0,
+          previewSummary,
+          startedAt
+        }
+      });
+      return {
+        executed: false,
+        planId: plan.planId,
+        summaryText: `Action paused for authorization: **${previewSummary}**. Review and approve in Agent Actions or below.`
+      };
+    }
+
+    onChunk({
+      type: 'tool_call',
+      toolCall: {
+        id: callId,
+        toolName,
+        parameters: rawArgs,
+        status: 'executing',
+        riskLevel,
+        previewSummary,
+        startedAt
+      }
+    });
+
+    const result = await toolRegistryService.executeTool(toolName, rawArgs, {
+      userId,
+      conversationId: params.conversationId,
+      userApproved: false
+    });
+
+    await actionAuditService.record({
+      userId,
+      conversationId: params.conversationId,
+      toolName,
+      riskLevel,
+      decision: 'auto_executed',
+      parametersSummary: actionAuditService.summarizeParameters(rawArgs),
+      outcome: result.success ? 'success' : 'failed'
+    });
+
+    onChunk({
+      type: 'tool_result',
+      toolCall: {
+        id: callId,
+        toolName,
+        parameters: rawArgs,
+        status: result.success ? 'completed' : 'failed',
+        riskLevel,
+        previewSummary,
+        result: result.data,
+        error: result.error,
+        startedAt,
+        completedAt: new Date().toISOString()
+      }
+    });
+
+    return {
+      executed: result.success,
+      resultData: result.data,
+      summaryText: result.success
+        ? JSON.stringify(result.data)
+        : `Tool error: ${result.error || 'Unknown failure'}`
     };
   }
 
@@ -109,21 +265,12 @@ export class InferenceService {
       ...params.messages.map(m => ({ role: m.role, content: m.content }))
     ];
 
-    // Map friendly model IDs to Ollama / base model names
-    const MODEL_BASE_MAP: Record<string, string> = {
-      chhotu: 'bantai-chhotu',
-      bhai: 'bantai-bhai',
-      'qwen2.5:7b': 'bantai-bhai',
-      'qwen2.5:3b': 'bantai-chhotu',
-      'bantai-bhai': 'bantai-bhai',
-      'bantai-chhotu': 'bantai-chhotu'
-    };
-    const targetModel = MODEL_BASE_MAP[params.modelId] || params.modelId || config.defaultModel;
+    const targetModel = this.resolveTargetModel(params.modelId);
 
     // Try Ollama first if configured
     if (this.activeProvider === 'ollama') {
       try {
-        return await this.streamFromOllama(targetModel, formattedMessages, onChunk);
+        return await this.streamFromOllama(targetModel, formattedMessages, params, onChunk);
       } catch (err) {
         console.warn('[InferenceService] Ollama stream failed or daemon unavailable. Falling back to offline fallback engine.', (err as Error).message);
       }
@@ -132,9 +279,30 @@ export class InferenceService {
     // Try llama.cpp if configured
     if (this.activeProvider === 'llamacpp') {
       try {
-        return await this.streamFromLlamaCpp(formattedMessages, onChunk);
+        return await this.streamOpenAICompatible(
+          `${config.llamacppBaseUrl}/v1/chat/completions`,
+          'llamacpp',
+          targetModel,
+          formattedMessages,
+          onChunk
+        );
       } catch (err) {
         console.warn('[InferenceService] llama.cpp stream failed. Falling back to offline fallback engine.', (err as Error).message);
+      }
+    }
+
+    // Try vLLM if configured
+    if (this.activeProvider === 'vllm') {
+      try {
+        return await this.streamOpenAICompatible(
+          `${config.vllmBaseUrl}/v1/chat/completions`,
+          'vllm',
+          targetModel,
+          formattedMessages,
+          onChunk
+        );
+      } catch (err) {
+        console.warn('[InferenceService] vLLM stream failed. Falling back to offline fallback engine.', (err as Error).message);
       }
     }
 
@@ -145,50 +313,52 @@ export class InferenceService {
   private async streamFromOllama(
     modelId: string,
     messages: Array<{ role: string; content: string }>,
+    params: ChatInferenceParams,
     onChunk: (chunk: ChatStreamChunk) => void
   ): Promise<string> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 60000); // 60s timeout for local LLM loading and inference
+    const tools = params.userId && params.enableTools !== false
+      ? toolRegistryService.getOllamaToolsSchema()
+      : undefined;
 
-    let res: globalThis.Response;
-    try {
-      res = await fetch(`${config.ollamaBaseUrl}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model: modelId || config.defaultModel,
-          messages,
-          stream: true,
-          options: {
-            temperature: 0.7,
-            top_p: 0.9
-          }
-        })
-      });
-    } finally {
-      clearTimeout(timer);
-    }
+    onChunk({ type: 'thought', content: '', runtimeProvider: 'ollama', fallbackActive: false });
 
-    if (!res.ok || !res.body) {
-      throw new Error(`Ollama returned status ${res.status}`);
-    }
+    const runOllamaPass = async (passMessages: Array<{ role: string; content: string }>, allowTools: boolean) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 60000);
 
-    let fullText = '';
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let lineBuffer = '';
+      let res: globalThis.Response;
+      try {
+        res = await fetch(`${config.ollamaBaseUrl}/api/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            model: modelId || config.defaultModel,
+            messages: passMessages,
+            ...(allowTools && tools ? { tools } : {}),
+            stream: true,
+            options: {
+              temperature: params.temperature ?? 0.7,
+              top_p: 0.9
+            }
+          })
+        });
+      } finally {
+        clearTimeout(timer);
+      }
 
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      lineBuffer += decoder.decode(value, { stream: true });
-      const lines = lineBuffer.split('\n');
-      lineBuffer = lines.pop() || '';
+      if (!res.ok || !res.body) {
+        throw new Error(`Ollama returned status ${res.status}`);
+      }
 
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
+      let fullText = '';
+      const detectedToolCalls: Array<{ function?: { name?: string; arguments?: Record<string, unknown> } }> = [];
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let lineBuffer = '';
+
+      const handleParsedLine = (trimmed: string) => {
+        if (!trimmed) return;
         try {
           const parsed = JSON.parse(trimmed);
           const token = parsed.message?.content || '';
@@ -196,50 +366,100 @@ export class InferenceService {
             fullText += token;
             onChunk({ type: 'token', content: token });
           }
+          if (Array.isArray(parsed.message?.tool_calls)) {
+            detectedToolCalls.push(...parsed.message.tool_calls);
+          }
         } catch {
           // ignore partial JSON chunks
         }
-      }
-    }
+      };
 
-    if (lineBuffer.trim()) {
-      try {
-        const parsed = JSON.parse(lineBuffer.trim());
-        const token = parsed.message?.content || '';
-        if (token) {
-          fullText += token;
-          onChunk({ type: 'token', content: token });
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        lineBuffer += decoder.decode(value, { stream: true });
+        const lines = lineBuffer.split('\n');
+        lineBuffer = lines.pop() || '';
+        for (const line of lines) handleParsedLine(line.trim());
+      }
+      if (lineBuffer.trim()) handleParsedLine(lineBuffer.trim());
+
+      return { fullText, detectedToolCalls };
+    };
+
+    const firstPass = await runOllamaPass(messages, Boolean(tools));
+    if (firstPass.detectedToolCalls.length > 0 && params.userId) {
+      const toolSummaries: string[] = [];
+      let blockedByApproval = false;
+
+      for (const tc of firstPass.detectedToolCalls.slice(0, 3)) {
+        const name = tc.function?.name;
+        if (!name) continue;
+        const outcome = await this.handleDetectedToolCall(name, tc.function?.arguments || {}, params, onChunk);
+        toolSummaries.push(`[${name}] ${outcome.summaryText}`);
+        if (outcome.planId) blockedByApproval = true;
+      }
+
+      if (blockedByApproval && !firstPass.fullText.trim()) {
+        const promptNotice = toolSummaries.join('\n');
+        onChunk({ type: 'token', content: promptNotice });
+        onChunk({ type: 'done', finishReason: 'tool_calls', runtimeProvider: 'ollama', fallbackActive: false });
+        return promptNotice;
+      }
+
+      if (toolSummaries.length > 0) {
+        const followUpMessages = [
+          ...messages,
+          { role: 'tool', content: toolSummaries.join('\n') }
+        ];
+        const secondPass = await runOllamaPass(followUpMessages, false);
+        const combined = `${firstPass.fullText}${secondPass.fullText}`;
+        if (combined.trim()) {
+          onChunk({ type: 'done', finishReason: 'stop', runtimeProvider: 'ollama', fallbackActive: false });
+          return combined;
         }
-      } catch {
-        // ignore
       }
     }
 
-    if (!fullText.trim()) {
+    if (!firstPass.fullText.trim()) {
       throw new Error('Ollama returned empty response stream');
     }
 
-    onChunk({ type: 'done', finishReason: 'stop' });
-    return fullText;
+    onChunk({ type: 'done', finishReason: 'stop', runtimeProvider: 'ollama', fallbackActive: false });
+    return firstPass.fullText;
   }
 
-  private async streamFromLlamaCpp(
+  private async streamOpenAICompatible(
+    endpointUrl: string,
+    providerName: InferenceBackend,
+    modelId: string,
     messages: Array<{ role: string; content: string }>,
     onChunk: (chunk: ChatStreamChunk) => void
   ): Promise<string> {
-    const res = await fetch(`${config.llamacppBaseUrl}/v1/chat/completions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        messages,
-        stream: true,
-        temperature: 0.7
-      })
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 60000);
+    let res: globalThis.Response;
+    try {
+      res = await fetch(endpointUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          ...(providerName === 'vllm' ? { model: modelId } : {}),
+          messages,
+          stream: true,
+          temperature: 0.7
+        })
+      });
+    } finally {
+      clearTimeout(timer);
+    }
 
     if (!res.ok || !res.body) {
-      throw new Error(`llama.cpp returned status ${res.status}`);
+      throw new Error(`${providerName} returned status ${res.status}`);
     }
+
+    onChunk({ type: 'thought', content: '', runtimeProvider: providerName, fallbackActive: false });
 
     let fullText = '';
     const reader = res.body.getReader();
@@ -267,12 +487,12 @@ export class InferenceService {
       }
     }
 
-    onChunk({ type: 'done', finishReason: 'stop' });
+    onChunk({ type: 'done', finishReason: 'stop', runtimeProvider: providerName, fallbackActive: false });
     return fullText;
   }
 
   /**
-   * Deterministic offline fallback engine when Ollama/llama.cpp daemon is not running.
+   * Deterministic offline fallback engine when Ollama/llama.cpp/vLLM daemon is not running.
    * Responds cleanly in Balanced, Developer, Academic, or Professional styles without external APIs.
    */
   private async streamFromLocalEngine(
@@ -280,8 +500,36 @@ export class InferenceService {
     messages: Array<{ role: string; content: string }>,
     onChunk: (chunk: ChatStreamChunk) => void
   ): Promise<string> {
+    onChunk({ type: 'thought', content: '', runtimeProvider: 'local_engine', fallbackActive: true });
+
     const lastUserMsg = messages.filter(m => m.role === 'user').pop()?.content || '';
     const mode = params.personalityMode || 'balanced';
+
+    // Explicit command-prefixed tool triggers in offline fallback mode
+    if (params.userId && params.enableTools !== false) {
+      const calcCmd = lastUserMsg.match(/^\/calc\s+(.+)$/i);
+      if (calcCmd?.[1]) {
+        const res = await this.handleDetectedToolCall(TOOL_NAMES.CALCULATOR, { expression: calcCmd[1].trim() }, params, onChunk);
+        const reply = res.executed
+          ? `Calculated result: **${(res.resultData as { result: unknown })?.result}**`
+          : res.summaryText;
+        onChunk({ type: 'token', content: reply });
+        onChunk({ type: 'done', finishReason: 'stop', runtimeProvider: 'local_engine', fallbackActive: true });
+        return reply;
+      }
+
+      const docsCmd = lastUserMsg.match(/^\/search\s+(.+)$/i);
+      if (docsCmd?.[1]) {
+        const res = await this.handleDetectedToolCall(TOOL_NAMES.RAG_RETRIEVAL, { query: docsCmd[1].trim(), topK: 3 }, params, onChunk);
+        const hits = Array.isArray(res.resultData) ? res.resultData as Array<{ text: string; score: number }> : [];
+        const reply = hits.length > 0
+          ? `Found ${hits.length} matching passage(s):\n${hits.map((h, i) => `${i + 1}. (${h.score}) ${h.text.slice(0, 180)}`).join('\n')}`
+          : 'No matching passages found in your Knowledge Base.';
+        onChunk({ type: 'token', content: reply });
+        onChunk({ type: 'done', finishReason: 'stop', runtimeProvider: 'local_engine', fallbackActive: true });
+        return reply;
+      }
+    }
 
     const responseContent = this.generateLocalResponse(
       lastUserMsg,
@@ -303,7 +551,7 @@ export class InferenceService {
       }
     }
 
-    onChunk({ type: 'done', finishReason: 'stop' });
+    onChunk({ type: 'done', finishReason: 'stop', runtimeProvider: 'local_engine', fallbackActive: true });
     return accumulated;
   }
 

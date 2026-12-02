@@ -48,7 +48,7 @@ export const assistantRateLimiter = rateLimit({
 
 /**
  * Voice TTS: 30 requests per minute per IP.
- * Protects against ElevenLabs API quota abuse.
+ * Protects against local synthesis CPU abuse.
  */
 export const voiceRateLimiter = rateLimit({
   windowMs: 60 * 1000,

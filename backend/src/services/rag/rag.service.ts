@@ -1,4 +1,4 @@
-import { FirestoreKnowledgeDoc } from '@bantai/shared';
+import { FirestoreKnowledgeDoc, MULTILINGUAL_EMBEDDING_CONFIG } from '@bantai/shared';
 import fs from 'fs';
 import path from 'path';
 import { config } from '../../config/env';
@@ -11,21 +11,93 @@ interface VectorChunk {
   text: string;
   embedding: number[];
   tokens?: string[];
+  crossScriptTokens?: string[];
 }
 
 const STOPWORDS = new Set([
-  'the', 'is', 'in', 'at', 'of', 'on', 'and', 'or', 'to', 'for', 'with', 'a', 'an', 'by', 'be', 'it', 'as', 'that', 'this'
+  'the', 'is', 'in', 'at', 'of', 'on', 'and', 'or', 'to', 'for', 'with', 'a', 'an', 'by', 'be', 'it', 'as', 'that', 'this',
+  'hai', 'hain', 'ka', 'ki', 'ke', 'ko', 'me', 'mein', 'se', 'par', 'aur', 'ya', 'kya', 'ye', 'woh', 'tha', 'thi', 'thee',
+  'है', 'हैं', 'का', 'की', 'के', 'को', 'में', 'से', 'पर', 'और', 'या', 'क्या', 'यह', 'वह'
 ]);
 
+const DEVANAGARI_CONSONANTS: Record<string, string> = {
+  'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'n',
+  'च': 'ch', 'छ': 'ch', 'ज': 'j', 'झ': 'jh', 'ञ': 'n',
+  'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n',
+  'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
+  'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm',
+  'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'sh',
+  'ष': 'sh', 'स': 's', 'ह': 'h', 'क़': 'q', 'ख़': 'kh',
+  'ग़': 'g', 'ज़': 'z', 'ड़': 'r', 'ढ़': 'rh', 'फ़': 'f'
+};
+
+const DEVANAGARI_VOWELS: Record<string, string> = {
+  'अ': 'a', 'आ': 'a', 'इ': 'i', 'ई': 'i', 'उ': 'u', 'ऊ': 'u',
+  'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au',
+  'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u',
+  'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au',
+  'ं': 'n', 'ँ': 'n', 'ः': 'h', '्': ''
+};
+
+const BILINGUAL_CANONICAL_MAP: Record<string, string> = {
+  kiraya: 'rent', rent: 'rent', bhada: 'rent',
+  khata: 'account', account: 'account', hisab: 'account', invoice: 'invoice', bill: 'invoice', raseed: 'invoice',
+  paisa: 'money', paise: 'money', rupay: 'money', budget: 'budget', kharch: 'expense', expense: 'expense', cost: 'expense',
+  kaam: 'task', task: 'task', karya: 'task',
+  samay: 'time', time: 'time', waqt: 'time', tarikh: 'date', date: 'date',
+  baithak: 'meeting', meeting: 'meeting',
+  dastavez: 'document', document: 'document', kagaz: 'document', agreement: 'agreement', contract: 'agreement',
+  suraksha: 'security', security: 'security',
+  jaankari: 'info', jankari: 'info', summary: 'summary', saransh: 'summary',
+  ghar: 'home', makaan: 'home', home: 'home'
+};
+
+function transliterateDevanagariToLatin(input: string): string {
+  let out = '';
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (DEVANAGARI_CONSONANTS[ch] !== undefined) {
+      out += DEVANAGARI_CONSONANTS[ch];
+      const next = input[i + 1];
+      if (next && DEVANAGARI_VOWELS[next] === undefined && (DEVANAGARI_CONSONANTS[next] !== undefined || next === ' ')) {
+        out += 'a';
+      }
+    } else if (DEVANAGARI_VOWELS[ch] !== undefined) {
+      out += DEVANAGARI_VOWELS[ch];
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+function foldHinglishPhonetics(token: string): string {
+  const latinized = /[\u0900-\u097f]/.test(token) ? transliterateDevanagariToLatin(token) : token;
+  const lowered = latinized.toLowerCase();
+  const mappedDirect = BILINGUAL_CANONICAL_MAP[lowered];
+  if (mappedDirect) return mappedDirect;
+
+  const folded = lowered
+    .replace(/aa+/g, 'a')
+    .replace(/(ee|ii)+/g, 'i')
+    .replace(/(oo|uu)+/g, 'u')
+    .replace(/ph/g, 'f')
+    .replace(/w/g, 'v')
+    .replace(/(kh|gh|bh|dh|th|ch|sh|zh)/g, m => m[0])
+    .replace(/([a-z])\1+/g, '$1');
+
+  return BILINGUAL_CANONICAL_MAP[folded] || folded;
+}
+
 /**
- * Sovereign Hybrid RAG Vector & BM25 Retrieval Service
- * Strict user-partitioned document chunking, persistence, and hybrid
- * (BM25 lexical + dense hashed cosine) ranking. Zero external cloud vector DBs.
+ * Sovereign Cross-Script Hybrid RAG Vector & BM25 Retrieval Service
+ * Strict user-partitioned document chunking, persistence, cross-script Hinglish/Devanagari
+ * canonicalization, and Reciprocal Rank Fusion (BM25 + canonical + cosine) scoring.
  */
 export class RagService {
   private vectorStorePath: string;
   private chunks: VectorChunk[] = [];
-  private readonly dimension = 256;
+  private readonly dimension = MULTILINGUAL_EMBEDDING_CONFIG.dimensions;
   private persistChain: Promise<void> = Promise.resolve();
 
   constructor(baseDir: string = process.env.DATA_DIR || config.dataDir) {
@@ -44,7 +116,13 @@ export class RagService {
         const loaded = JSON.parse(raw) as VectorChunk[];
         this.chunks = loaded.map(c => ({
           ...c,
-          tokens: c.tokens && c.tokens.length > 0 ? c.tokens : this.tokenize(c.text)
+          embedding: Array.isArray(c.embedding) && c.embedding.length === this.dimension
+            ? c.embedding
+            : this.computeEmbedding(c.text),
+          tokens: c.tokens && c.tokens.length > 0 ? c.tokens : this.tokenize(c.text),
+          crossScriptTokens: c.crossScriptTokens && c.crossScriptTokens.length > 0
+            ? c.crossScriptTokens
+            : this.tokenizeCrossScript(c.text)
         }));
       }
     } catch {
@@ -88,12 +166,25 @@ export class RagService {
       .filter(t => t.length >= 2 && !STOPWORDS.has(t));
   }
 
+  public tokenizeCrossScript(text: string): string[] {
+    const rawTokens = this.tokenize(text);
+    const expanded = new Set<string>();
+    for (const tok of rawTokens) {
+      expanded.add(tok);
+      const canonical = foldHinglishPhonetics(tok);
+      if (canonical && canonical.length >= 2) {
+        expanded.add(canonical);
+      }
+    }
+    return Array.from(expanded);
+  }
+
   /**
-   * Hash-projected dense embedding vector (word unigrams + character 3-grams) with L2 normalization
+   * Hash-projected 384-dim bilingual embedding (English + Devanagari + Hinglish canonical stems + char 3-grams)
    */
   public computeEmbedding(text: string): number[] {
     const vec = new Array(this.dimension).fill(0);
-    const words = text.toLowerCase().replace(/[^a-z0-9\s_+#.-]/g, ' ').split(/\s+/).filter(Boolean);
+    const words = this.tokenizeCrossScript(text);
 
     for (const word of words) {
       let hash = 5381;
@@ -176,7 +267,8 @@ export class RagService {
       filename: doc.originalName,
       text: t,
       embedding: this.computeEmbedding(t),
-      tokens: this.tokenize(t)
+      tokens: this.tokenize(t),
+      crossScriptTokens: this.tokenizeCrossScript(t)
     }));
 
     this.chunks.push(...created);
@@ -218,12 +310,13 @@ export class RagService {
 
     const queryVec = this.computeEmbedding(query);
     const queryTokens = Array.from(new Set(this.tokenize(query)));
+    const queryCanonicalTokens = Array.from(new Set(this.tokenizeCrossScript(query)));
 
     const docTokensList = userChunks.map(c => (c.tokens && c.tokens.length > 0 ? c.tokens : this.tokenize(c.text)));
+    const docCrossList = userChunks.map(c => (c.crossScriptTokens && c.crossScriptTokens.length > 0 ? c.crossScriptTokens : this.tokenizeCrossScript(c.text)));
     const avgDocLen =
       docTokensList.reduce((acc, toks) => acc + toks.length, 0) / Math.max(1, docTokensList.length);
 
-    // Precompute DF for query tokens
     const dfMap = new Map<string, number>();
     for (const qTok of queryTokens) {
       let df = 0;
@@ -239,6 +332,7 @@ export class RagService {
 
     const rawScored = userChunks.map((c, idx) => {
       const toks = docTokensList[idx];
+      const crossSet = new Set(docCrossList[idx]);
       const dl = Math.max(1, toks.length);
       let bm25 = 0;
 
@@ -259,15 +353,43 @@ export class RagService {
         }
       }
 
+      let crossMatches = 0;
+      for (const qCross of queryCanonicalTokens) {
+        if (crossSet.has(qCross)) crossMatches++;
+      }
+      const crossCoverage = queryCanonicalTokens.length > 0 ? crossMatches / queryCanonicalTokens.length : 0;
       const cos = Math.max(0, this.cosineSimilarity(queryVec, c.embedding));
-      return { chunk: c, bm25, cos };
+
+      return { idx, chunk: c, bm25, crossCoverage, cos };
     });
 
+    // Reciprocal Rank Fusion (RRF) combined with normalized magnitude to boost multi-signal hits
+    const byBm25 = [...rawScored].sort((a, b2) => b2.bm25 - a.bm25);
+    const byCos = [...rawScored].sort((a, b2) => b2.cos - a.cos);
+    const byCross = [...rawScored].sort((a, b2) => b2.crossCoverage - a.crossCoverage);
+    const rrfK = 10;
+
+    const bm25Rank = new Map<number, number>();
+    const cosRank = new Map<number, number>();
+    const crossRank = new Map<number, number>();
+    byBm25.forEach((r, rank) => bm25Rank.set(r.idx, rank + 1));
+    byCos.forEach((r, rank) => cosRank.set(r.idx, rank + 1));
+    byCross.forEach((r, rank) => crossRank.set(r.idx, rank + 1));
+
     const maxBm25 = rawScored.reduce((m, r) => Math.max(m, r.bm25), 0);
+    const maxRrfTheoretical = 3 / (rrfK + 1);
 
     const hybrid = rawScored.map(r => {
       const normBm25 = maxBm25 > 0 ? r.bm25 / maxBm25 : 0;
-      const score = maxBm25 > 0 ? 0.55 * normBm25 + 0.45 * r.cos : r.cos;
+      const rrfRaw =
+        (r.bm25 > 0 ? 1 / (rrfK + (bm25Rank.get(r.idx) || N)) : 0) +
+        (r.cos > 0 ? 1 / (rrfK + (cosRank.get(r.idx) || N)) : 0) +
+        (r.crossCoverage > 0 ? 1 / (rrfK + (crossRank.get(r.idx) || N)) : 0);
+      const normRrf = rrfRaw / maxRrfTheoretical;
+      const magnitudeScore = 0.45 * normBm25 + 0.3 * r.cos + 0.25 * r.crossCoverage;
+      const hasAnyMatch = r.bm25 > 0 || r.crossCoverage > 0 || r.cos > 0.12;
+      const score = hasAnyMatch ? 0.55 * magnitudeScore + 0.45 * normRrf : r.cos * 0.4;
+
       return {
         chunk: {
           id: r.chunk.id,

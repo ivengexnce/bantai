@@ -18,11 +18,11 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+          href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
           rel="stylesheet"
         />
       </head>
-      <body className="bg-[#07070f] text-white min-h-screen antialiased selection:bg-[#6366f1] selection:text-white font-sans">
+      <body className="bg-[#0a0a0f] text-[#f4f1ea] min-h-screen antialiased selection:bg-[#f0b232] selection:text-[#0a0a0f] font-sans">
         <AppProvider>
           {children}
         </AppProvider>

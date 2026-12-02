@@ -88,11 +88,17 @@ export interface Attachment {
   extractedTextSnippet?: string;
 }
 
+export type ToolRiskLevel = 'low' | 'medium' | 'high';
+
 export interface ToolCallExecution {
   id: string;
   toolName: string;
   parameters: Record<string, unknown>;
   status: 'pending' | 'requires_approval' | 'approved' | 'rejected' | 'executing' | 'completed' | 'failed';
+  riskLevel?: ToolRiskLevel;
+  planId?: string;
+  stepIndex?: number;
+  previewSummary?: string;
   result?: unknown;
   error?: string;
   startedAt: string;
@@ -249,6 +255,8 @@ export interface AgentPlanStep {
   toolName: string;
   arguments: Record<string, unknown>;
   requiresApproval: boolean;
+  riskLevel?: ToolRiskLevel;
+  previewSummary?: string;
   rationale: string;
   status: 'pending' | 'approved' | 'in_progress' | 'completed' | 'failed' | 'skipped';
   result?: unknown;
@@ -276,14 +284,72 @@ export interface ToolDefinition {
     required?: string[];
   };
   requiresApproval: boolean;
+  riskLevel?: ToolRiskLevel;
   category: 'system' | 'assistant' | 'productivity' | 'retrieval' | 'execution';
 }
 
+export interface ActionAuditEntry {
+  id: string;
+  userId: string;
+  planId?: string;
+  conversationId?: string;
+  toolName: string;
+  riskLevel: ToolRiskLevel;
+  decision: 'auto_executed' | 'approved' | 'rejected' | 'blocked_mfa';
+  parametersSummary: string;
+  outcome: 'success' | 'failed' | 'pending_approval';
+  timestamp: string;
+}
+
 // ==========================================
-// SELF-HOSTED AI INFERENCE MODELS
+// SELF-HOSTED AI INFERENCE MODELS & GOVERNANCE
 // ==========================================
 
 export type InferenceBackend = 'ollama' | 'llamacpp' | 'vllm' | 'transformers' | 'local_engine';
+
+export interface ModelAdapterEntry {
+  adapter_id: string;
+  base_model: string;
+  status: string;
+  registered_at: string;
+  eval_score: number;
+  dataset_version: string;
+  rollback_target: string | null;
+}
+
+export interface ModelRegistryState {
+  active_version: string;
+  models: Record<string, ModelAdapterEntry>;
+  history: Array<{
+    action: string;
+    version?: string;
+    from_version?: string;
+    to_version?: string;
+    timestamp: string;
+  }>;
+}
+
+export interface EvalBenchmarkReport {
+  timestamp?: string;
+  base_model?: string;
+  adapter_path?: string;
+  summary?: Record<string, number>;
+  cases_evaluated?: number;
+  overall_score?: number;
+  category_scores?: Record<string, number>;
+}
+
+export interface LearningGovernanceSummary {
+  bufferStats: {
+    totalExamples: number;
+    sftExamples: number;
+    dpoPairs: number;
+    userExamples: number;
+  };
+  registry: ModelRegistryState;
+  latestEvalReport: EvalBenchmarkReport | null;
+  modelfilePreview: string;
+}
 
 export interface AIModelDescriptor {
   id: string;
@@ -323,6 +389,9 @@ export interface ChatStreamChunk {
   toolCall?: ToolCallExecution;
   conversationId?: string;
   messageId?: string;
+  planId?: string;
+  runtimeProvider?: InferenceBackend;
+  fallbackActive?: boolean;
   finishReason?: 'stop' | 'length' | 'tool_calls' | 'error';
   error?: string;
 }

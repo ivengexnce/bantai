@@ -3,66 +3,69 @@
 @tailwind utilities;
 
 /* ==========================================================================
-   BANTAI CORE DESIGN TOKENS & SURFACES
+   BANTAI — MUMBAI NOCTURNE (KAALI-PEELI) DESIGN SYSTEM
    Tagline: Apna Model. Apna Dimaag. Apna AI.
    ========================================================================== */
 
 :root {
-  /* Background Levels */
-  --bantai-base: #07070f;
-  --bantai-raised: #0f0f1a;
-  --bantai-float: #16162a;
+  /* Core Surfaces (Warm Charcoal Asphalt) */
+  --bt-asphalt: #0a0a0f;
+  --bt-macadam: #11121a;
+  --bt-cockpit: #171925;
+  --bt-auto-black: #181a24;
 
-  /* Accent Colors */
-  --bantai-indigo: #6366f1;
-  --bantai-indigo-rgb: 99, 102, 241;
-  --bantai-cyan: #22d3ee;
-  --bantai-cyan-rgb: 34, 211, 238;
-  --bantai-amber: #f59e0b;
-  --bantai-amber-rgb: 245, 158, 11;
-  --bantai-red: #ef4444;
-  --bantai-red-rgb: 239, 68, 68;
-  --bantai-emerald: #10b981;
+  /* Compatibility aliases */
+  --bantai-base: var(--bt-asphalt);
+  --bantai-raised: var(--bt-macadam);
+  --bantai-float: var(--bt-cockpit);
 
-  /* Text & Content Tokens */
-  --text-primary: #ffffff;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  /* Brand & Status Accents */
+  --bt-marigold: #f0b232;
+  --bt-marigold-bright: #ffd166;
+  --bt-marigold-rgb: 240, 178, 50;
+  --bt-sodium: #fbbf24;
+  --bt-ok: #10b981;
+  --bt-crimson: #ef4444;
+  --bt-steel: #38bdf8;
 
-  /* Colored Glow Shadows (Zero Grey Box Shadows) */
-  --glow-indigo: 0 0 24px -4px rgba(99, 102, 241, 0.45);
-  --glow-cyan: 0 0 24px -4px rgba(34, 211, 238, 0.45);
-  --glow-amber: 0 0 24px -4px rgba(245, 158, 11, 0.45);
-  --glow-red: 0 0 24px -4px rgba(239, 68, 68, 0.45);
-  --glow-indigo-subtle: 0 0 16px -2px rgba(99, 102, 241, 0.25);
+  /* Text Tokens */
+  --text-primary: #f4f1ea;
+  --text-secondary: #a3a8b8;
+  --text-muted: #6c7388;
 
-  /* Border Tokens */
-  --border-subtle: rgba(255, 255, 255, 0.05);
-  --border-active: rgba(99, 102, 241, 0.5);
+  /* Colored Atmospheric Shadows */
+  --glow-marigold: 0 0 24px -4px rgba(240, 178, 50, 0.4);
+  --glow-marigold-subtle: 0 0 18px -4px rgba(240, 178, 50, 0.22);
+  --glow-ok: 0 0 20px -4px rgba(16, 185, 129, 0.42);
+  --glow-red: 0 0 20px -4px rgba(239, 68, 68, 0.42);
+
+  /* Borders */
+  --border-subtle: rgba(244, 241, 234, 0.08);
+  --border-active: rgba(240, 178, 50, 0.48);
   --border-amber: rgba(245, 158, 11, 0.4);
 
   /* Typography */
-  --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Space Grotesk", "Plus Jakarta Sans", -apple-system, sans-serif;
+  --font-ui: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Transitions */
+  /* Motion Scale */
   --duration-fast: 150ms;
-  --duration-base: 200ms;
-  --duration-slow: 350ms;
+  --duration-base: 220ms;
+  --duration-slow: 360ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* Blur */
-  --blur-glass: 20px;
-
-  /* Radii */
+  /* Radii & Blur */
+  --blur-glass: 18px;
   --radius-card: 16px;
-  --radius-button: 8px;
-  --radius-bubble: 24px;
+  --radius-button: 10px;
+  --radius-bubble: 22px;
 }
 
-/* Base Canvas & Reset */
+/* Base Canvas & Accessible Defaults */
 html,
 body {
-  background-color: var(--bantai-base);
+  background-color: var(--bt-asphalt);
   color: var(--text-primary);
   font-family: var(--font-ui);
   overflow-x: hidden;
@@ -72,119 +75,148 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Ambient Radial Bloom in Indigo/Violet Centered Behind Content */
+h1, h2, .font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keyboard-only focus rings visible on every asphalt & cockpit surface */
+:where(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--bt-marigold);
+  outline-offset: 2px;
+}
+
+/* Warm Asphalt Atmospheric Halo + Subtle Tactile Grain */
 .ambient-radial-bloom {
   position: absolute;
-  top: 15%;
+  top: 8%;
   left: 50%;
-  transform: translate(-50%, -10%);
-  width: 900px;
-  height: 520px;
-  background: radial-gradient(ellipse at center, rgba(99, 102, 241, 0.14) 0%, rgba(124, 72, 240, 0.06) 45%, transparent 75%);
+  transform: translate(-50%, 0);
+  width: min(920px, 100vw);
+  height: 460px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(240, 178, 50, 0.13) 0%,
+    rgba(251, 191, 36, 0.05) 42%,
+    transparent 74%
+  );
   pointer-events: none;
-  filter: blur(120px);
+  filter: blur(90px);
   z-index: 0;
 }
 
-/* Card Surface (Raised Level #0f0f1a) */
+.asphalt-grain {
+  background-image: radial-gradient(rgba(244, 241, 234, 0.03) 1px, transparent 0);
+  background-size: 22px 22px;
+}
+
+/* Raised Macadam Card (#11121a) */
 .surface-raised {
-  background-color: var(--bantai-raised);
+  background-color: var(--bt-macadam);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
-  transition: all var(--duration-base) cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color var(--duration-base) var(--ease-out-expo),
+    box-shadow var(--duration-base) var(--ease-out-expo),
+    background-color var(--duration-fast) ease-out;
 }
 
 .surface-raised:hover {
-  border-color: rgba(99, 102, 241, 0.3);
-  box-shadow: var(--glow-indigo-subtle);
+  border-color: rgba(240, 178, 50, 0.28);
+  box-shadow: var(--glow-marigold-subtle);
 }
 
-/* Modal & Floating Popovers (#16162a) */
+/* Floating Cockpit Popovers & Composer (#171925) */
 .surface-floating {
-  background-color: var(--bantai-float);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: var(--bt-cockpit);
+  border: 1px solid rgba(244, 241, 234, 0.11);
   border-radius: var(--radius-card);
-  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.8), var(--glow-indigo-subtle);
+  box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.85), var(--glow-marigold-subtle);
 }
 
-/* Glass Surface with Backdrop Blur */
 .glass-panel {
-  background: rgba(15, 15, 26, 0.75);
+  background: rgba(17, 18, 26, 0.82);
   backdrop-filter: blur(var(--blur-glass));
   -webkit-backdrop-filter: blur(var(--blur-glass));
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
 }
 
-/* Monospace Telemetry Badges */
+/* Monospace Meter & Telemetry Chips */
 .telemetry-chip {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(244, 241, 234, 0.04);
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
-  padding: 0.2rem 0.5rem;
-  border-radius: 6px;
+  padding: 0.22rem 0.55rem;
+  border-radius: 7px;
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
 }
 
-/* Message Bubbles */
+/* Chat Message Surfaces */
 .bubble-user {
-  background-color: #1e1b4b;
-  border: 1px solid rgba(99, 102, 241, 0.3);
+  background: linear-gradient(180deg, #1b1812 0%, #151412 100%);
+  border: 1px solid rgba(240, 178, 50, 0.34);
   border-radius: var(--radius-bubble);
   border-top-right-radius: 6px;
-  color: #ffffff;
-  box-shadow: 0 4px 20px -4px rgba(99, 102, 241, 0.25);
+  color: var(--text-primary);
+  box-shadow: 0 6px 24px -6px rgba(240, 178, 50, 0.2);
 }
 
 .bubble-assistant {
-  background-color: var(--bantai-raised);
-  border: none;
+  background-color: var(--bt-macadam);
+  border: 1px solid rgba(244, 241, 234, 0.06);
   border-radius: var(--radius-card);
   line-height: 1.7;
-  color: #e2e8f0;
+  color: #ebe7de;
 }
 
 /* Code Blocks */
 .code-block-surface {
-  background-color: #0a0a14;
-  border: 1px solid var(--border-subtle);
+  background-color: #090a0f;
+  border: 1px solid rgba(244, 241, 234, 0.09);
   border-radius: 12px;
   overflow: hidden;
   font-family: var(--font-mono);
 }
 
-/* Cursor Blink for Live Streaming */
-@keyframes cursor-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
+/* Inline Kaali-Peeli Auto Typing Cursor */
+.inline-auto-slot {
+  display: inline-flex;
+  align-items: flex-end;
+  width: 56px;
+  height: 24px;
+  margin-left: 4px;
+  vertical-align: -5px;
+  line-height: 1;
+  user-select: none;
+  pointer-events: none;
 }
 
-.animate-cursor-blink {
-  display: inline-block;
-  width: 7px;
-  height: 1.1em;
-  background-color: var(--bantai-cyan);
-  margin-left: 3px;
-  vertical-align: -2px;
-  box-shadow: 0 0 10px var(--bantai-cyan);
-  animation: cursor-blink 1s steps(1) infinite;
+.inline-auto-cursor {
+  display: block;
+  width: 56px;
+  height: 24px;
+  flex-shrink: 0;
 }
 
-/* Headline Gradient */
+/* Marigold Editorial Headline */
 .text-gradient-hero {
-  background: linear-gradient(135deg, #6366f1 0%, #818cf8 40%, #22d3ee 100%);
+  background: linear-gradient(125deg, #f4f1ea 0%, #ffd166 48%, #f0b232 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
-/* Custom Sleek Scrollbar */
+/* Scrollbar */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -192,19 +224,20 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(244, 241, 234, 0.14);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(99, 102, 241, 0.4);
+  background: rgba(240, 178, 50, 0.45);
 }
 
-/* Accessibility */
+/* Accessibility: Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

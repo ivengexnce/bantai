@@ -2,10 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-// Configurable public API URL for production builds; defaults to emulator loopback in dev.
-export const API_BASE =
+// Configurable public / Home Workstation API URL; defaults to emulator loopback in dev.
+export const DEFAULT_API_BASE =
   process.env.EXPO_PUBLIC_API_URL ||
   (Platform.OS === 'android' ? 'http://10.0.2.2:4000/api' : 'http://localhost:4000/api');
+
+const SERVER_URL_STORAGE_KEY = 'bantai_mobile_server_url';
+const OFFLINE_QUEUE_STORAGE_KEY = 'bantai_mobile_offline_queue';
+let runtimeApiBase = DEFAULT_API_BASE;
 
 export interface MobileUserProfile {
   userId: string;
@@ -54,6 +58,62 @@ export interface MobileMemory {
 }
 
 export class MobileApi {
+  static async loadConfiguredServerUrl(): Promise<string> {
+    try {
+      const saved = await AsyncStorage.getItem(SERVER_URL_STORAGE_KEY);
+      if (saved && /^https?:\/\//i.test(saved.trim())) {
+        runtimeApiBase = saved.trim().replace(/\/+$/, '');
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return runtimeApiBase;
+  }
+
+  static getServerUrl(): string {
+    return runtimeApiBase;
+  }
+
+  static async setServerUrl(url: string): Promise<string> {
+    const cleaned = url.trim().replace(/\/+$/, '');
+    if (!cleaned) {
+      runtimeApiBase = DEFAULT_API_BASE;
+      await AsyncStorage.removeItem(SERVER_URL_STORAGE_KEY).catch(() => {});
+      return runtimeApiBase;
+    }
+    if (!/^https?:\/\//i.test(cleaned)) {
+      throw new Error('Server URL must start with http:// or https://');
+    }
+    const normalized = cleaned.endsWith('/api') ? cleaned : `${cleaned}/api`;
+    runtimeApiBase = normalized;
+    await AsyncStorage.setItem(SERVER_URL_STORAGE_KEY, normalized);
+    return normalized;
+  }
+
+  static async getOfflineQueue(): Promise<string[]> {
+    try {
+      const raw = await AsyncStorage.getItem(OFFLINE_QUEUE_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  static async enqueueOfflinePrompt(prompt: string): Promise<string[]> {
+    const queue = await this.getOfflineQueue();
+    const next = [...queue, prompt].slice(-20);
+    await AsyncStorage.setItem(OFFLINE_QUEUE_STORAGE_KEY, JSON.stringify(next));
+    return next;
+  }
+
+  static async setOfflineQueue(items: string[]): Promise<void> {
+    if (items.length === 0) {
+      await AsyncStorage.removeItem(OFFLINE_QUEUE_STORAGE_KEY).catch(() => {});
+      return;
+    }
+    await AsyncStorage.setItem(OFFLINE_QUEUE_STORAGE_KEY, JSON.stringify(items));
+  }
+
   static async getToken(): Promise<string | null> {
     try {
       if (Platform.OS !== 'web') {
@@ -100,7 +160,7 @@ export class MobileApi {
     };
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    const res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
+    const res = await fetch(`${runtimeApiBase}${endpoint}`, { ...options, headers });
     const data = await res.json();
     if (!res.ok || !data.success) {
       throw new Error(data.error || `HTTP error ${res.status}`);
@@ -201,7 +261,7 @@ export class MobileApi {
     };
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    const res = await fetch(`${API_BASE}/chat/stream`, {
+    const res = await fetch(`${runtimeApiBase}/chat/stream`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ conversationId, content, personalityMode, modelId })
@@ -254,7 +314,37 @@ export class MobileApi {
       parseLines(rawText);
     }
 
-    return accumulated || 'Done, bantai!';
+    return accumulated || 'Done.';
+  }
+
+  static async getHealth(): Promise<{
+    status: string;
+    aiEngine: { provider: string; isAlive: boolean; availableModels: string[] };
+  }> {
+    const res = await fetch(`${runtimeApiBase}/health`);
+    if (!res.ok) throw new Error(`Health check failed (${res.status})`);
+    return res.json();
+  }
+
+  static async sendFeedback(messageId: string, rating: 'up' | 'down', correctionText?: string): Promise<void> {
+    await this.request('/chat/feedback', {
+      method: 'POST',
+      body: JSON.stringify({ messageId, rating, ...(correctionText ? { correctionText } : {}) })
+    });
+  }
+
+  static async uploadKnowledgeNote(filename: string, rawText: string): Promise<{ id: string; chunkCount: number }> {
+    return this.request('/assistant/knowledge/upload', {
+      method: 'POST',
+      body: JSON.stringify({ filename, rawText, mimeType: 'text/plain' })
+    });
+  }
+
+  static async queryKnowledge(query: string, topK: number = 3): Promise<Array<{ text: string; score: number; filename: string }>> {
+    return this.request('/assistant/knowledge/query', {
+      method: 'POST',
+      body: JSON.stringify({ query, topK })
+    });
   }
 
   static async getTasks(): Promise<MobileTask[]> {
@@ -280,7 +370,7 @@ export class MobileApi {
 
   static async deleteTask(id: string): Promise<void> {
     const token = await this.getToken();
-    const res = await fetch(`${API_BASE}/assistant/tasks/${id}`, {
+    const res = await fetch(`${runtimeApiBase}/assistant/tasks/${id}`, {
       method: 'DELETE',
       headers: token ? { Authorization: `Bearer ${token}` } : {}
     });

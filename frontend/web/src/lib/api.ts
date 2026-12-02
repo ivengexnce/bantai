@@ -9,7 +9,9 @@ import {
   PersonalityMode,
   ChatStreamChunk,
   AIModelDescriptor,
-  AgentExecutionPlan
+  AgentExecutionPlan,
+  ActionAuditEntry,
+  LearningGovernanceSummary
 } from '@bantai/shared';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
@@ -249,12 +251,14 @@ class ApiClient {
     content: string,
     personalityMode: PersonalityMode,
     modelId: string,
-    onChunk: (chunk: ChatStreamChunk) => void
+    onChunk: (chunk: ChatStreamChunk) => void,
+    signal?: AbortSignal
   ): Promise<void> {
     const res = await fetch(`${API_BASE}/chat/stream`, {
       method: 'POST',
       headers: this.buildHeaders('POST'),
       credentials: 'include',
+      signal,
       body: JSON.stringify({ conversationId, content, personalityMode, modelId })
     });
 
@@ -429,14 +433,30 @@ class ApiClient {
     });
   }
 
-  async approveAgentStep(planId: string, stepIndex: number, approved: boolean): Promise<AgentExecutionPlan> {
+  async approveAgentStep(
+    planId: string,
+    stepIndex: number,
+    approved: boolean,
+    modifiedParameters?: Record<string, unknown>,
+    totpCode?: string
+  ): Promise<AgentExecutionPlan> {
     return await this.request<AgentExecutionPlan>('/assistant/agent/approve-step', {
       method: 'POST',
-      body: JSON.stringify({ planId, stepIndex, approved })
+      body: JSON.stringify({
+        planId,
+        stepIndex,
+        approved,
+        ...(modifiedParameters ? { modifiedParameters } : {}),
+        ...(totpCode ? { totpCode } : {})
+      })
     });
   }
 
-  // Models & System
+  async getAgentAuditLogs(): Promise<ActionAuditEntry[]> {
+    return await this.request<ActionAuditEntry[]>('/assistant/agent/audit');
+  }
+
+  // Models, Governance & Runtime Pairing
   async getLearningStatus(): Promise<{
     crossUserTrainingOptIn: boolean;
     personalMemoryEnabled: boolean;
@@ -445,6 +465,45 @@ class ApiClient {
     inferenceBackend: { provider: string; isAlive: boolean; availableModels: string[] };
   }> {
     return await this.request('/learning/status');
+  }
+
+  async getLearningGovernance(): Promise<LearningGovernanceSummary> {
+    return await this.request<LearningGovernanceSummary>('/learning/governance');
+  }
+
+  async getRuntimeGuide(): Promise<{
+    backend: { provider: string; isAlive: boolean; availableModels: string[] };
+    localWorkstationMode: boolean;
+    setupCommands: Record<string, string>;
+    mobilePairingUrls: string[];
+  }> {
+    return await this.request('/learning/runtime-guide');
+  }
+
+  async promoteModel(version: string, force: boolean = false) {
+    return await this.request('/learning/promote', {
+      method: 'POST',
+      body: JSON.stringify({ version, force })
+    });
+  }
+
+  async rollbackModel(targetVersion?: string) {
+    return await this.request('/learning/rollback', {
+      method: 'POST',
+      body: JSON.stringify(targetVersion ? { targetVersion } : {})
+    });
+  }
+
+  async getVoiceQuota(): Promise<{
+    usedCharsToday: number;
+    limitCharsPerDay: number;
+    remainingCharsToday: number;
+    localTtsConfigured: boolean;
+    engine: string;
+    zeroKeyLocal: boolean;
+    freeLocalFallback: string;
+  }> {
+    return await this.request('/voice/quota');
   }
 
   async getModels(): Promise<{
@@ -474,30 +533,43 @@ class ApiClient {
     return true;
   }
 
-  // ElevenLabs Voice Integration
-  async getElevenLabsVoices(apiKey?: string): Promise<{ voices: any[]; source: string }> {
-    const headers: Record<string, string> = {};
-    if (apiKey) headers['x-elevenlabs-key'] = apiKey;
-    return await this.request<{ voices: any[]; source: string }>('/voice/elevenlabs/voices', { headers });
+  // Local Zero-Key Voice Engine (OS Speech Synthesis + Neural Profiles)
+  async getLocalVoices(): Promise<{
+    voices: Array<{
+      voice_id: string;
+      name: string;
+      gender: 'male' | 'female';
+      locale: string;
+      accent: string;
+      description: string;
+      defaultRate: number;
+      engine: string;
+      available: boolean;
+    }>;
+    source: string;
+    zeroKeyLocal: boolean;
+    serverSynthesisAvailable: boolean;
+  }> {
+    return await this.request('/voice/voices');
   }
 
-  async synthesizeElevenLabs(
+  async synthesizeLocalSpeech(
     text: string,
     voiceId?: string,
-    modelId?: string,
-    apiKey?: string
+    rate?: number,
+    gender?: 'male' | 'female'
   ): Promise<string> {
-    const headers = this.buildHeaders('POST', apiKey ? { 'x-elevenlabs-key': apiKey } : {});
-    const res = await fetch(`${API_BASE}/voice/elevenlabs/tts`, {
+    const headers = this.buildHeaders('POST');
+    const res = await fetch(`${API_BASE}/voice/tts`, {
       method: 'POST',
       headers,
       credentials: 'include',
-      body: JSON.stringify({ text, voiceId, modelId })
+      body: JSON.stringify({ text, voiceId, rate, gender })
     });
 
     if (!res.ok) {
       const errJson = await res.json().catch(() => ({}));
-      throw new Error(errJson.error || `Failed to synthesize audio with ElevenLabs (${res.status})`);
+      throw new Error(errJson.error || `Failed to synthesize local voice (${res.status})`);
     }
 
     const blob = await res.blob();

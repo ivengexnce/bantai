@@ -128,11 +128,14 @@ Irreversibly erases all user records across both `FirebaseFirestoreService` and 
 
 ---
 
-## 5. Voice Synthesis Endpoints (`/api/voice`, *Auth required*)
+## 5. Voice Synthesis Endpoints (`/api/voice`, *Auth required, Zero API Keys*)
 
-### `GET /api/voice/elevenlabs/voices`
-Fetches voices from ElevenLabs API if an API key is provided (`x-elevenlabs-key` header, `apiKey` query param, or `ELEVENLABS_API_KEY` env var); otherwise falls back to the built-in 9-voice catalog (`Adam`, `Bella`, `Matilda`, `Antoni`, `George`, `Arnold`, `Callum`, `Charlie`, `Liam`).
+### `GET /api/voice/quota`
+Returns per-user daily local TTS server budget, active OS engine (`windows-sapi5-local`, `macos-say-local`, `linux-speech-local`), and client Web Speech fallback status.
 
-### `POST /api/voice/elevenlabs/tts` *(Voice rate limited: 30 req/min)*
-Synthesizes `audio/mpeg` speech via ElevenLabs `eleven_multilingual_v2`.
-- **Body:** `{ "text": "string", "voiceId"?: "string", "modelId"?: "string", "voiceSettings"?: {...}, "apiKey"?: "string" }`
+### `GET /api/voice/voices`
+Lists BANTAI's 6 built-in zero-key bilingual voice profiles (`bantai-bhai`, `bantai-chhotu`, `bantai-hazel`, `bantai-zira`, `bantai-kaveri`, `bantai-aarav`) plus any locally installed OS voices.
+
+### `POST /api/voice/tts` *(Voice rate limited: 30 req/min)*
+Synthesizes `audio/wav` speech locally on-device using OS speech engines (`System.Speech` / `say` / `espeak-ng`) with zero external API calls. Returns HTTP `503` with `fallback: 'browser'` if server OS synthesis is unavailable so the UI falls back to Web Speech Neural.
+- **Body:** `{ "text": "string", "voiceId"?: "string", "rate"?: number (0.5..2.0), "gender"?: "male" | "female" }`

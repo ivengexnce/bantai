@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../lib/api';
 import { PersonalityMode } from '@bantai/shared';
@@ -72,6 +72,19 @@ export function SettingsView() {
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [voiceQuota, setVoiceQuota] = useState<{
+    usedCharsToday: number;
+    limitCharsPerDay: number;
+    remainingCharsToday: number;
+    localTtsConfigured: boolean;
+    engine: string;
+    zeroKeyLocal: boolean;
+    freeLocalFallback: string;
+  } | null>(null);
+
+  useEffect(() => {
+    api.getVoiceQuota().then(setVoiceQuota).catch(() => {});
+  }, []);
 
   const clearFeedback = () => {
     setStatusMessage(null);
@@ -386,6 +399,23 @@ export function SettingsView() {
           >
             {saving ? 'Saving...' : 'Save Preferences'}
           </button>
+
+          {voiceQuota && (
+            <div className="p-3 rounded-xl bg-[#07070f] border border-white/10 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <span className="font-mono text-[10px] uppercase text-[#64748b]">
+                  Local Voice Engine ({voiceQuota.engine}) · Zero API Keys
+                </span>
+                <p className="text-[#cbd5e1]">
+                  Server TTS budget today: <strong className="text-white">{voiceQuota.usedCharsToday}</strong> / {voiceQuota.limitCharsPerDay} chars
+                  {' '}({voiceQuota.remainingCharsToday} remaining)
+                </p>
+              </div>
+              <span className="text-[11px] font-mono text-[#10b981]">
+                Free Unlimited: {voiceQuota.freeLocalFallback}
+              </span>
+            </div>
+          )}
         </form>
 
         {/* Two-Factor Authentication (TOTP MFA) */}

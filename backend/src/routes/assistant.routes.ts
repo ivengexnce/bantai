@@ -37,6 +37,7 @@ router.post('/knowledge/query', (req, res) => assistantController.queryKnowledge
 
 // Agentic Execution
 router.get('/agent/plans', (req, res) => assistantController.listAgentPlans(req, res));
+router.get('/agent/audit', (req, res) => assistantController.getAgentAuditLogs(req, res));
 router.post('/agent/plan', (req, res) => assistantController.createAgentPlan(req, res));
 router.post('/agent/execute/:planId', (req, res) => assistantController.executeAgentPlan(req, res));
 router.post('/agent/approve-step', (req, res) => assistantController.approveAgentStep(req, res));
