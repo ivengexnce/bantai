@@ -18,6 +18,7 @@ router.get('/session', (req, res) => authController.session(req, res));
 
 // Protected Auth & MFA Routes
 router.get('/me', requireAuth, (req, res) => authController.me(req, res));
+router.patch('/profile', requireAuth, (req, res) => authController.updateProfile(req, res));
 router.post('/change-password', requireAuth, authRateLimiter, (req, res) => authController.changePassword(req, res));
 router.post('/mfa/setup', requireAuth, authRateLimiter, (req, res) => authController.mfaSetup(req, res));
 router.post('/mfa/confirm', requireAuth, authRateLimiter, (req, res) => authController.mfaConfirm(req, res));

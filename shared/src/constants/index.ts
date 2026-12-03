@@ -7,24 +7,24 @@ export const APP_VERSION = '1.0.0';
 // Official BANTAI Local Model Lineup
 export const SUPPORTED_MODELS: AIModelDescriptor[] = [
   {
-    id: 'chhotu',
-    name: 'BANTAI Chhotu',
-    shortName: 'Chhotu',
-    displayName: 'BANTAI Chhotu ⚡',
+    id: 'lite',
+    name: 'BANTAI Lite',
+    shortName: 'Lite',
+    displayName: 'BANTAI Lite ⚡',
     baseModel: 'qwen2.5:3b',
     icon: '⚡',
-    color: '#3B82F6',
-    tagline: 'Compact speed, everyday reliability.',
-    description: 'Fast, lightweight local assistant ideal for quick lookups, mobile workflows, and low-RAM laptops.',
-    useCase: 'Quick replies, mobile, low hardware',
-    hardware: 'Runs anywhere (CPU, mobile)',
+    color: '#f0b232',
+    tagline: 'Fast & lightweight for everyday questions.',
+    description: 'Optimized for instant replies, quick summaries, and smooth performance on 4 GB RAM laptops without a dedicated GPU.',
+    useCase: 'Quick replies, mobile, low-RAM laptops',
+    hardware: 'Runs anywhere (4 GB RAM / CPU)',
     ramRequirement: '4 GB',
     vramRequirement: 'None required',
     speedRating: 12,
     powerRating: 4,
     speedLabel: 'Fastest',
     powerLabel: 'Light',
-    switchMessage: 'Switched to BANTAI Chhotu ⚡ Running light and responsive.',
+    switchMessage: 'Switched to BANTAI Lite ⚡ Running fast and lightweight.',
     backend: 'ollama',
     parameters: '3B',
     contextLength: 32768,
@@ -37,24 +37,24 @@ export const SUPPORTED_MODELS: AIModelDescriptor[] = [
     family: 'qwen'
   },
   {
-    id: 'bhai',
-    name: 'BANTAI Bhai',
-    shortName: 'Bhai',
-    displayName: 'BANTAI Bhai 🤝',
+    id: 'pro',
+    name: 'BANTAI Pro',
+    shortName: 'Pro',
+    displayName: 'BANTAI Pro 🧠',
     baseModel: 'qwen2.5:7b',
-    icon: '🤝',
+    icon: '🧠',
     color: '#10B981',
-    tagline: 'Balanced intelligence for daily engineering & writing.',
-    description: 'Your everyday local driver. Handles coding, structured reasoning, and natural bilingual Hinglish/English clearly and accurately.',
-    useCase: 'Daily use, default for all users',
-    hardware: 'Standard GPU, daily machine',
+    tagline: 'Balanced intelligence for coding & deep work.',
+    description: 'Default model for accurate software engineering, structured reasoning, document Q&A, and natural bilingual English/Hinglish.',
+    useCase: 'Daily engineering, coding & reasoning',
+    hardware: '8 GB RAM · 6 GB VRAM GPU',
     ramRequirement: '8 GB',
     vramRequirement: '6 GB',
     speedRating: 9,
     powerRating: 8,
     speedLabel: 'Fast',
-    powerLabel: 'Solid',
-    switchMessage: 'Switched to BANTAI Bhai 🤝 Ready for work.',
+    powerLabel: 'Strong',
+    switchMessage: 'Switched to BANTAI Pro 🧠 Ready for deep work.',
     backend: 'ollama',
     parameters: '7B',
     contextLength: 32768,
@@ -68,11 +68,17 @@ export const SUPPORTED_MODELS: AIModelDescriptor[] = [
   }
 ];
 
-export const DEFAULT_MODEL_ID = 'bhai';
+export const DEFAULT_MODEL_ID = 'pro';
 
 export function resolveModel(modelId?: string): AIModelDescriptor {
-  if (!modelId) return SUPPORTED_MODELS[1]; // Default to BANTAI Bhai
+  if (!modelId) return SUPPORTED_MODELS[1]; // Default to BANTAI Pro
   const normalized = modelId.toLowerCase().trim();
+  if (normalized === 'chhotu' || normalized.includes('3b') || normalized.includes('lite')) {
+    return SUPPORTED_MODELS[0];
+  }
+  if (normalized === 'bhai' || normalized.includes('7b') || normalized.includes('pro')) {
+    return SUPPORTED_MODELS[1];
+  }
   const found = SUPPORTED_MODELS.find(
     m => m.id === normalized ||
          m.baseModel.toLowerCase() === normalized ||

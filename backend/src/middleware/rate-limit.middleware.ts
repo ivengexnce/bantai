@@ -190,19 +190,6 @@ export const assistantRateLimiter = rateLimit({
 });
 
 /**
- * Voice TTS: 30 requests per minute per user.
- */
-export const voiceRateLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  keyGenerator: ipOrUserKeyGenerator('voice'),
-  store: new HybridRateLimitStore('voice'),
-  message: { success: false, error: 'Voice rate limit exceeded, please slow down.' }
-});
-
-/**
  * General API: 200 requests per minute per IP.
  * Applied globally to all /api routes.
  */

@@ -3,11 +3,11 @@
 > **Apna Model. Apna Dimaag. Apna AI.**
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Tests: Passing](https://img.shields.io/badge/Tests-4%20Suites%20Passing-emerald.svg)](https://github.com/ivengexnce/bantai)
+[![Tests: Passing](https://img.shields.io/badge/Tests-7%20Suites%20%2B%20Security%20%2B%20E2E-emerald.svg)](https://github.com/ivengexnce/bantai)
 [![Platform: Web + Android](https://img.shields.io/badge/Platform-Web%20%2B%20Android-blueviolet.svg)](https://github.com/ivengexnce/bantai)
 [![AI: 100% Sovereign](https://img.shields.io/badge/AI-100%25%20Local%20Silicon-amber.svg)](https://github.com/ivengexnce/bantai)
 
-**BANTAI** is a local-first, hardware-aware, self-hosted agentic AI workbench for private reasoning, coding, and bilingual productivity. It combines SSE streaming chat across 4 clean modes (`Balanced`, `Professional`, `Developer`, `Academic`), a 10-tool autonomous agent planner with mandatory human-in-the-loop authorization gates, user-isolated personal memory, local RAG vector search, voice I/O, and real GPU QLoRA fine-tuning — executing on local silicon with zero cloud LLM API dependencies.
+**BANTAI** is a local-first, hardware-aware, self-hosted agentic AI workbench for private reasoning, coding, and bilingual productivity. It combines SSE streaming chat across 4 clean modes (`Balanced`, `Professional`, `Developer`, `Academic`), autonomous agent planning with mandatory human-in-the-loop authorization gates, user-isolated personal memory, local hybrid RAG document search, Google OAuth + UID-linked MongoDB/Firestore data isolation, and genuine GPU QLoRA fine-tuning — executing AI inference on local silicon with zero cloud LLM API dependencies.
 
 Zero OpenAI. Zero Anthropic. Zero Gemini. Seedha apna model.
 
@@ -39,36 +39,40 @@ Zero OpenAI. Zero Anthropic. Zero Gemini. Seedha apna model.
 
 ## Model Family
 
-BANTAI runs two locally calibrated Ollama models built from Apache 2.0 `qwen2.5` open weights via `models/ollama/Modelfile` (`bantai-bhai`) and `models/ollama/Modelfile.chhotu` (`bantai-chhotu`):
+BANTAI runs two locally calibrated Ollama models built from Apache 2.0 `qwen2.5` open weights via `models/ollama/Modelfile.lite` (`bantai-lite`) and `models/ollama/Modelfile` (`bantai-pro`), with legacy aliases preserved silently for backwards compatibility:
 
-| Model | ID | Ollama Tag | Base Model | RAM / VRAM | Tagline & Workload |
+| Model | ID | Ollama Tag | Base Model | RAM / VRAM | Description & Workload |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| **BANTAI Chhotu** | `chhotu` | `bantai-chhotu` | `qwen2.5:3b` (3B) | 4 GB RAM · CPU-ready | *"Chhota packet, bada kaam."* Low-latency edge inference. |
-| **BANTAI Bhai** *(Default)* | `bhai` | `bantai-bhai` | `qwen2.5:7b` (7B) | 8 GB RAM · 6 GB VRAM | *"Har kaam ke liye, har waqt ready."* Daily coding, reasoning & Hinglish driver. |
+| **BANTAI Lite** ⚡ | `lite` | `bantai-lite` | `qwen2.5:3b` (3B) | 4 GB RAM · CPU-ready | Fast & lightweight for everyday questions, quick replies, mobile, and 4 GB RAM laptops without a dedicated GPU. |
+| **BANTAI Pro** 🧠 *(Default)* | `pro` | `bantai-pro` | `qwen2.5:7b` (7B) | 8 GB RAM · 6 GB VRAM | Balanced intelligence for accurate engineering, coding, structured reasoning, document Q&A, and English/Hinglish. |
 
-> If local Ollama or llama.cpp daemons are offline, `InferenceService` automatically falls back to BANTAI's deterministic offline dialogue engine so the console remains functional.
-
----
-
-## Obsidian Console UI (`frontend/web`)
-
-Built with Next.js 14 App Router, Tailwind CSS, Framer Motion, Inter + JetBrains Mono typography, and 18px Lucide React icons:
-
-- **64px Fixed Left Navigation Rail (`GlassIrisNavRail`):** Top emblem (starts new chat session), animated tooltips, indigo glow indicator across 5 core views, and profile popover (`Preferences`, `Reset Session`).
-- **48px Top Telemetry Bar (`GlassIrisTopBar`):** `BANTAI` wordmark, live model selector badge, runtime health indicator (`Ollama Live` / `Fallback Demo Engine`), 4-mode personality switcher (`Balanced`, `Professional`, `Developer`, `Academic`), and session telemetry (`Chats`, `HttpOnly Cookie` / `MFA Protected`, model tag).
-- **5 Core Views:**
-  1. **Chat Runtime (`ChatView`):** Centered `760px` canvas with empty-state 48px gradient hero, 2x2 suggested prompt grid, Chhotu/Bhai selector cards, streaming cyan caret, code block copy actions, file attachments, Web Speech STT mic input, TTS readout, and mono composer toggle.
-  2. **Multi-Agent Runner (`AgenticView`):** `280px` left task panel + goal launcher + step-by-step build log + human-in-the-loop tool authorization modal.
-  3. **Memory Store (`MemoryView`):** Live `/api/assistant/memory` CRUD console with search filtering, drawer form, category badges, and timestamps.
-  4. **Fine-Tune LoRA (`FineTuneView`):** QLoRA pipeline dashboard showing opt-in consent status, buffer stats, 80/10/10 split breakdown, GPU execution stream, and local LoRA adapter registry.
-  5. **System Settings (`SettingsView`):** Model & Ollama URL configuration, 5 personality persona cards, Web Speech/audio controls, Air-Gap verification status, and Continuous Learning toggles.
+> If local Ollama is offline, `InferenceService` automatically falls back to BANTAI's deterministic local offline engine so the console remains functional.
 
 ---
 
-## Dual-Database Air-Gap Architecture
+## Streamlined UI & Minimal Bundle (`frontend/web` & `frontend/mobile`)
 
-- **Identity Partition (`MongoUserService`):** Stores user account info, password hashes (bcrypt), preferences, and consent flags (`./data/mongo_users_store.json` locally; MongoDB target via `MONGODB_URI`). Enforces a defensive assertion blocking any conversation or transcript keys.
-- **Application Partition (`FirebaseFirestoreService`):** Connects automatically to Google Cloud Firestore when credentials are placed in gitignored `security/serviceAccountKey.json` or environment variables, and falls back to user-isolated local JSON stores (`backend/data/firestore_store/`). Private security rules & Firebase configs remain excluded from git under `security/`.
+### Web Console (`@bantai/web`)
+Built with Next.js 14 App Router and Tailwind CSS in a unified **Kaali-Peeli Midnight** (`#0a0a0f` + `#f0b232`) design system without heavy client animation libraries (`/` builds to **`27.8 kB` route / `115 kB` First Load JS**):
+
+- **Left Navigation Rail (`GlassIrisNavRail`) & Top Bar (`GlassIrisTopBar`):** Compact navigation with live model selector (`BANTAI Lite` / `BANTAI Pro`), runtime health badge, and 4-mode personality switcher (`Balanced`, `Professional`, `Developer`, `Academic`).
+- **3 Core Views** (`WorkspaceView` and `SettingsView` lazy-loaded with `next/dynamic`):
+  1. **Chat (`ChatView`):** Centered streaming chat canvas preserving Kaali-Peeli Auto branding (`AutoEmblem`), boot loading stage (`AutoPanoramaStage`), inline SSE streaming cursor (`AutoTypingCursor`), suggested prompts, code copy actions, file attachments (`<= 512 KB`), feedback/corrections, and optional browser read-aloud (`ttsEnabled` off by default).
+  2. **Workspace (`WorkspaceView`):** Combines **Notes & Docs** (Memories CRUD + hybrid BM25/Cosine RAG upload & search) and **Tasks & Actions** (autonomous agent planner with TOTP/human-in-the-loop tool authorization) in one uncluttered view.
+  3. **Settings (`SettingsView`):** Displays immutable User UID, encrypted personal profile fields (`phone`, `sex`, `address`), model/Ollama controls, Mobile LAN pairing URL, opt-in learning toggle, TOTP MFA enrollment, password rotation, and GDPR account wipe.
+
+### Android App (`@bantai/mobile`)
+Lightweight Expo / React Native Android client featuring:
+- Zero unused native navigation dependencies and minimal Android permissions (`INTERNET` only).
+- Hermes JS engine + `withMinimalApk.js` (`enableProguardInReleaseBuilds=true`, `enableShrinkResourcesInReleaseBuilds=true`, `arm64-v8a` target ABI) + `.easignore` build filtering.
+- Pure React Native `Animated` Kaali-Peeli `AutoRoadLoader` (zero extra dependencies) and 4 compact tabs (`Chat`, `Tasks`, `Memory`, `Settings`) with encrypted PII profile management and custom backend URL pairing.
+
+---
+
+## Google OAuth & UID-Linked Dual-Database Architecture
+
+- **Identity & Encrypted PII (`MongoUserService`):** Connects lazily to live MongoDB via `MONGODB_URI` (falling back to local JSON storage in offline tests/dev). Assigns every account an immutable **`userId` (UID)**, verifies Google Sign-In tokens via `POST /api/auth/google` (`GOOGLE_CLIENT_ID`), encrypts sensitive fields (`phone`, `address`) at rest using AES-256-GCM (`PII_ENCRYPTION_KEY`), stores `sex`, preferences, and opt-in consent, and enforces a defensive guard blocking any conversation/transcript keys.
+- **Conversation & Workspace Storage (`FirebaseFirestoreService`):** Connects to Cloud Firestore using `FIREBASE_*` credentials or `security/serviceAccountKey.json` (with user-isolated disk fallback in `backend/data/firestore_store/`). Every conversation, message, memory note, task, reminder, and RAG document is isolated and queried strictly by that user's immutable **UID (`userId`)**.
 
 ---
 
@@ -77,7 +81,8 @@ Built with Next.js 14 App Router, Tailwind CSS, Framer Motion, Inter + JetBrains
 ### Prerequisites
 - Node.js v18+ or v20+ and npm v9+
 - [Ollama](https://ollama.com) (recommended for live neural inference)
-- Python 3.10+ & CUDA GPU (only required to re-run QLoRA training)
+- MongoDB & Firebase Admin credentials for production persistence (local JSON fallbacks work automatically out of the box)
+- Python 3.10+ & CUDA GPU (only required to re-run offline QLoRA training)
 
 ### 1. Install Dependencies & Build Shared Types
 ```bash
@@ -91,14 +96,19 @@ npm run build --workspace=@bantai/shared
 ```bash
 cp .env.example .env
 ```
+Set `MONGODB_URI`, `PII_ENCRYPTION_KEY`, `GOOGLE_CLIENT_ID`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `JWT_SECRET`, and `FIREBASE_*` as needed for your deployment.
 
 ### 3. Pull & Build Local Ollama Models (Optional)
 ```bash
+# Minimal fast setup (~1.9 GB, runs on 4 GB RAM CPU):
 ollama pull qwen2.5:3b
+ollama create bantai-lite -f models/ollama/Modelfile.lite
+
+# Full setup (adds BANTAI Pro 7B, ~4.7 GB extra):
 ollama pull qwen2.5:7b
-ollama create bantai-chhotu -f models/ollama/Modelfile.chhotu
-ollama create bantai-bhai -f models/ollama/Modelfile
+ollama create bantai-pro -f models/ollama/Modelfile
 ```
+> **Windows Storage Tip:** Set `OLLAMA_MODELS` (e.g., `D:\ollama_models`) before pulling models to avoid filling your `C:` drive.
 
 ### 4. Run Backend & Web Console
 ```bash
@@ -113,7 +123,7 @@ npm run dev:web
 
 ## Genuine QLoRA Fine-Tuning (`training/` -> `models/`)
 
-BANTAI includes a real PyTorch + Hugging Face PEFT + `bitsandbytes` 4-bit NF4 QLoRA trainer (`training/scripts/train_lora_real.py`) calibrated for 4 GB VRAM NVIDIA GPUs (tested on RTX A2000 Laptop GPU at 4.0 GB VRAM, `bf16`, `all_linear`, `train=146` / `val=26` across 172 curated examples over 3 epochs with best-checkpoint selection: `train_loss=1.9973`, `eval_loss=2.5543`):
+BANTAI includes a PyTorch + Hugging Face PEFT + `bitsandbytes` 4-bit NF4 QLoRA trainer (`training/scripts/train_lora_real.py`) calibrated for 4 GB VRAM NVIDIA GPUs (tested on RTX A2000 Laptop GPU at 4.0 GB VRAM, `bf16`, `all_linear`, `train=146` / `val=26` across 172 curated examples over 3 epochs with best-checkpoint selection: `train_loss=1.9973`, `eval_loss=2.5543`):
 
 ```bash
 python training/scripts/train_lora_real.py \
@@ -133,22 +143,26 @@ python training/scripts/model_registry.py
 
 ---
 
-## Testing (`tests/`)
-
-Automated suites verify authentication, database air-gap enforcement, tool sandboxing, PII scrubbing, PDF/Hybrid RAG ingestion, durable state recovery, SMTP/outbox delivery, and streaming inference:
+## Testing & Verification (`tests/` & `security/`)
 
 ```bash
+npm run build
+npm --workspace=@bantai/mobile run typecheck
 npm test
 npm run test:security
 npm run security:scan
+node tests/e2e_browser.mjs
 ```
 
 - `tests/auth.test.ts`: Signup, login, invalid password rejection, protected JWT verification.
-- `tests/data_separation.test.ts`: Rejects conversation data in `MongoUserService`; isolates Firestore records by `userId`.
-- `tests/chat_and_tools.test.ts`: Personality prompts, calculator, sandbox code execution gate, task manager, live/offline SSE chat streaming.
-- `tests/consent_and_learning.test.ts`: PII redaction (`[REDACTED_EMAIL]`, `[REDACTED_PHONE]`, `[REDACTED_TOKEN]`), opt-in checks, memory gating, dataset export, and buffer purge on withdrawal.
-- `tests/api_functional_integration.test.ts`: End-to-end CRUD, SSE, durable agent plan persistence across restarts, RFC 5545 `.ics` / RFC 5322 `.eml`, bounded `.pdf` ingestion, Hybrid BM25 + Cosine RAG ranking, and complete GDPR wipe.
-- `security/security.test.ts`: CORS allowlist, RBAC, HS256 JWT revocation across state reload, TOTP MFA & recovery codes, CSRF double-submit cookies, forgot-password mail delivery, daily ElevenLabs quota caps, loopback workstation guard, NoSQL/prototype injection, and rate limiting.
+- `tests/data_separation.test.ts`: Blocks conversation data in `MongoUserService`; isolates Firestore records by `userId` (UID).
+- `tests/chat_and_tools.test.ts`: Personality prompts, calculator, sandboxed JS execution gate, task manager, live/offline SSE chat streaming.
+- `tests/consent_and_learning.test.ts`: PII redaction, opt-in consent checks, memory/learning gating, dataset export, and buffer purge on withdrawal.
+- `tests/api_functional_integration.test.ts`: End-to-end CRUD, SSE, durable agent plan persistence across restarts, RFC 5545 `.ics` / RFC 5322 `.eml`, bounded `.pdf` ingestion, Hybrid BM25 + Cosine RAG ranking, and GDPR wipe.
+- `tests/collective_and_ratelimit.test.ts`: Model resolution (`lite`/`pro`), opt-in privacy guarantees, and rate-limiting behavior.
+- `tests/four_pillars.test.ts`: Core architectural pillar checks across model routing, data isolation, agent tools, and governance.
+- `security/security.test.ts`: CORS allowlist, RBAC, JWT revocation across state reload, TOTP MFA & recovery codes, CSRF double-submit cookies, Google OAuth token verification, forgot-password mail delivery, loopback workstation guard, NoSQL/prototype injection, and rate limiting.
+- `tests/security_static_scan.mjs` & `tests/e2e_browser.mjs`: Static SAST/secret/Docker/Firestore rules scan and headless Chrome full-journey E2E verification across desktop (`1440x900`), tablet (`768x1024`), and mobile (`390x844`).
 
 ---
 
@@ -163,10 +177,10 @@ bantai/
 │   └── src/                  # config, controllers, middleware, routes, services, utils
 ├── shared/                   # Shared TS types, Zod schemas, constants, prompts
 ├── models/
-│   ├── ollama/               # Modelfile (Bhai 7B), Modelfile.chhotu (Chhotu 3B)
+│   ├── ollama/               # Modelfile (BANTAI Pro 7B), Modelfile.lite (BANTAI Lite 3B)
 │   └── adapters/bantai_v1/   # Genuine LoRA adapter weights & tokenizer
 ├── training/                 # datasets/, scripts/ (train_lora_real.py, eval, registry)
-├── tests/                    # Centralized Jest + Supertest suites & jest.config.js
+├── tests/                    # Jest + Supertest suites, static security scan & browser E2E
 ├── docs/                     # System specs, setup guides & UI_Element_req.md
 ├── docker/                   # docker-compose.yml, Dockerfile.backend, Dockerfile.web
 └── security/                 # [GITIGNORED] Private Firebase configs, keys & security checks

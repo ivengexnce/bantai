@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../lib/api';
-import { PersonalityMode } from '@bantai/shared';
+import { PersonalityMode, UserSex } from '@bantai/shared';
 import {
   Sliders,
   User,
@@ -16,7 +16,8 @@ import {
   AlertCircle,
   Copy,
   Check,
-  Loader2
+  Loader2,
+  Smartphone
 } from 'lucide-react';
 
 const PERSONALITIES: PersonalityMode[] = ['balanced', 'professional', 'developer', 'academic'];
@@ -34,15 +35,15 @@ export function SettingsView() {
     wipeAccount
   } = useApp();
 
+  // Personal PII state (MongoDB encrypted)
+  const [profileName, setProfileName] = useState(user?.name || '');
+  const [phone, setPhone] = useState(user?.phone || '');
+  const [sex, setSex] = useState<UserSex>(user?.sex || 'prefer_not_to_say');
+  const [address, setAddress] = useState(user?.address || '');
+
+  // Preferences state
   const [language, setLanguage] = useState<'hinglish' | 'hindi' | 'english'>(
     user?.preferences?.language || 'hinglish'
-  );
-  const [voiceGender, setVoiceGender] = useState<'male' | 'female'>(
-    user?.preferences?.voiceGender || 'male'
-  );
-  const [voiceSpeed, setVoiceSpeed] = useState<number>(user?.preferences?.voiceSpeed || 1.0);
-  const [soundEffects, setSoundEffects] = useState<boolean>(
-    user?.preferences?.soundEffectsEnabled ?? true
   );
   const [personalMemoryEnabled, setPersonalMemoryEnabled] = useState<boolean>(
     user?.learningConsent?.personalMemoryEnabled ?? true
@@ -65,30 +66,52 @@ export function SettingsView() {
   const [disableMfaPassword, setDisableMfaPassword] = useState('');
   const [disableMfaCode, setDisableMfaCode] = useState('');
 
-  // Account deletion state
+  // Account deletion & pairing state
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [wiping, setWiping] = useState(false);
+  const [pairingUrls, setPairingUrls] = useState<string[]>([]);
 
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [voiceQuota, setVoiceQuota] = useState<{
-    usedCharsToday: number;
-    limitCharsPerDay: number;
-    remainingCharsToday: number;
-    localTtsConfigured: boolean;
-    engine: string;
-    zeroKeyLocal: boolean;
-    freeLocalFallback: string;
-  } | null>(null);
 
   useEffect(() => {
-    api.getVoiceQuota().then(setVoiceQuota).catch(() => {});
+    api.getRuntimeGuide()
+      .then(g => setPairingUrls(g.mobilePairingUrls || []))
+      .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    setProfileName(user.name || '');
+    setPhone(user.phone || '');
+    setSex(user.sex || 'prefer_not_to_say');
+    setAddress(user.address || '');
+  }, [user]);
 
   const clearFeedback = () => {
     setStatusMessage(null);
     setErrorMessage(null);
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    clearFeedback();
+    setSaving(true);
+    try {
+      const updated = await api.updateProfile({
+        name: profileName.trim(),
+        phone: phone.trim(),
+        sex,
+        address: address.trim()
+      });
+      setUser(updated);
+      setStatusMessage('Personal profile saved & encrypted in MongoDB.');
+    } catch (err) {
+      setErrorMessage((err as Error).message || 'Failed to update profile.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSavePreferences = async (e: React.FormEvent) => {
@@ -98,10 +121,7 @@ export function SettingsView() {
     try {
       const updatedPrefsUser = await api.updatePreferences({
         defaultPersonalityMode: personalityMode,
-        language,
-        voiceGender,
-        voiceSpeed,
-        soundEffectsEnabled: soundEffects
+        language
       });
       const updatedConsentUser = await api.updateConsent({
         personalMemoryEnabled,
@@ -207,175 +227,173 @@ export function SettingsView() {
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#07070f] text-white p-4 sm:p-6 overflow-y-auto">
+    <div className="flex-1 flex flex-col h-full bg-[#0a0a0f] asphalt-grain text-[#f4f1ea] p-4 sm:p-6 overflow-y-auto">
       <div className="max-w-4xl mx-auto w-full space-y-6 pb-8">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/5 pb-5">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <Sliders size={18} className="text-[#6366f1]" />
-              <h2 className="text-base font-bold text-white tracking-tight">
-                Preferences &amp; Account Security
-              </h2>
-            </div>
-            <p className="text-xs text-[#64748b]">
-              Manage assistant behavior, two-factor authentication (TOTP), password rotation, and account erasure.
-            </p>
+        <div className="border-b border-[#f4f1ea]/8 pb-4">
+          <div className="flex items-center gap-2 mb-1">
+            <Sliders size={18} className="text-[#f0b232]" />
+            <h2 className="font-display text-base font-bold text-[#f4f1ea] tracking-tight">
+              Preferences &amp; Account Security
+            </h2>
           </div>
+          <p className="text-xs text-[#a3a8b8]">
+            Manage your MongoDB UID profile, personal details, 2FA security, and mobile pairing.
+          </p>
         </div>
 
         {statusMessage && (
-          <div className="p-3 rounded-xl bg-[#10b981]/10 border border-[#10b981]/30 text-[#6ee7b7] text-xs flex items-center gap-2">
+          <div className="p-3 rounded-xl bg-[#10b981]/12 border border-[#10b981]/35 text-[#6ee7b7] text-xs flex items-center gap-2">
             <CheckCircle2 size={15} className="shrink-0" />
             <span>{statusMessage}</span>
           </div>
         )}
 
         {errorMessage && (
-          <div className="p-3 rounded-xl bg-[#ef4444]/10 border border-[#ef4444]/30 text-[#fca5a5] text-xs flex items-center gap-2">
+          <div className="p-3 rounded-xl bg-[#ef4444]/12 border border-[#ef4444]/35 text-[#fca5a5] text-xs flex items-center gap-2">
             <AlertCircle size={15} className="shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
 
-        {/* Account Profile Card */}
-        <div className="surface-raised p-5 space-y-3">
+        {/* MongoDB UID Identity + Sensitive Profile Info */}
+        <form onSubmit={handleSaveProfile} className="surface-raised p-5 space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
-              <User size={16} className="text-[#22d3ee]" />
-              <h3 className="text-sm font-bold text-white">Account Profile</h3>
+              <User size={16} className="text-[#f0b232]" />
+              <h3 className="text-sm font-bold text-[#f4f1ea]">Identity &amp; Encrypted Personal Profile</h3>
             </div>
-            <span
-              className={`text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full border ${
-                user?.mfaEnabled
-                  ? 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/30'
-                  : 'bg-[#f59e0b]/15 text-[#f59e0b] border-[#f59e0b]/30'
-              }`}
-            >
-              {user?.mfaEnabled ? 'MFA Protected' : 'MFA Disabled'}
+            <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#f0b232]/15 text-[#ffd166] border border-[#f0b232]/30">
+              UID: {user?.userId}
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div className="p-3 rounded-xl bg-[#07070f] border border-white/5">
-              <span className="block text-[10px] font-mono text-[#64748b]">NAME</span>
-              <span className="text-white font-medium">{user?.name || 'Bantai User'}</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="space-y-1">
+              <label className="text-[#a3a8b8]">Full Name</label>
+              <input
+                type="text"
+                value={profileName}
+                onChange={e => setProfileName(e.target.value)}
+                className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl px-3 py-2 text-[#f4f1ea] focus:outline-none focus:border-[#f0b232]"
+              />
             </div>
-            <div className="p-3 rounded-xl bg-[#07070f] border border-white/5">
-              <span className="block text-[10px] font-mono text-[#64748b]">EMAIL</span>
-              <span className="text-white font-medium break-all">{user?.email}</span>
+            <div className="space-y-1">
+              <label className="text-[#a3a8b8]">Email (Primary)</label>
+              <input
+                type="text"
+                disabled
+                value={user?.email || ''}
+                className="w-full bg-[#0a0a0f]/60 border border-[#f4f1ea]/8 rounded-xl px-3 py-2 text-[#8e95aa]"
+              />
             </div>
-            <div className="p-3 rounded-xl bg-[#07070f] border border-white/5">
-              <span className="block text-[10px] font-mono text-[#64748b]">USERNAME / ROLE</span>
-              <span className="text-white font-medium">@{user?.username} · {user?.role}</span>
+            <div className="space-y-1">
+              <label className="text-[#a3a8b8]">Phone (AES-256 Encrypted in MongoDB)</label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={e => setPhone(e.target.value)}
+                placeholder="+91 9876543210"
+                className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl px-3 py-2 text-[#f4f1ea] focus:outline-none focus:border-[#f0b232]"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[#a3a8b8]">Sex</label>
+              <select
+                value={sex}
+                onChange={e => setSex(e.target.value as UserSex)}
+                className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl px-3 py-2 text-[#f4f1ea] focus:outline-none focus:border-[#f0b232]"
+              >
+                <option value="prefer_not_to_say">Prefer not to say</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div className="sm:col-span-2 space-y-1">
+              <label className="text-[#a3a8b8]">Address (AES-256 Encrypted in MongoDB)</label>
+              <input
+                type="text"
+                value={address}
+                onChange={e => setAddress(e.target.value)}
+                placeholder="Street, City, State, PIN"
+                className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl px-3 py-2 text-[#f4f1ea] focus:outline-none focus:border-[#f0b232]"
+              />
             </div>
           </div>
-        </div>
 
-        {/* Assistant Preferences & Privacy Consent */}
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-4 py-2 rounded-xl bg-[#f0b232] hover:bg-[#ffd166] disabled:opacity-50 text-[#0a0a0f] text-xs font-bold"
+          >
+            {saving ? 'Saving...' : 'Save Personal Info'}
+          </button>
+        </form>
+
+        {/* Assistant & Privacy Preferences */}
         <form onSubmit={handleSavePreferences} className="surface-raised p-5 space-y-4">
-          <h3 className="text-sm font-bold text-white">Assistant &amp; Privacy Preferences</h3>
+          <h3 className="text-sm font-bold text-[#f4f1ea]">Assistant &amp; Privacy Preferences</h3>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <div className="space-y-1.5">
-              <label htmlFor="pref-personality" className="block text-[#94a3b8]">
-                Default Personality Mode
+              <label htmlFor="pref-personality" className="block text-[#a3a8b8]">
+                Default Mode
               </label>
               <select
                 id="pref-personality"
                 value={personalityMode}
                 onChange={e => setPersonalityMode(e.target.value as PersonalityMode)}
-                className="w-full bg-[#07070f] border border-white/10 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#6366f1]"
+                className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl px-3 py-2 text-[#f4f1ea] focus:outline-none focus:border-[#f0b232]"
               >
                 {PERSONALITIES.map(mode => (
-                  <option key={mode} value={mode}>
-                    {mode}
-                  </option>
+                  <option key={mode} value={mode}>{mode}</option>
                 ))}
               </select>
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="pref-model" className="block text-[#94a3b8]">
-                Default Local Model
+              <label htmlFor="pref-model" className="block text-[#a3a8b8]">
+                Default Model
               </label>
               <select
                 id="pref-model"
                 value={selectedModel}
                 onChange={e => setSelectedModel(e.target.value)}
-                className="w-full bg-[#07070f] border border-white/10 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#6366f1]"
+                className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl px-3 py-2 text-[#f4f1ea] focus:outline-none focus:border-[#f0b232]"
               >
-                <option value="bhai">BANTAI Bhai (7B Default)</option>
-                <option value="chhotu">BANTAI Chhotu (3B Fast)</option>
+                <option value="pro">BANTAI Pro (7B Default)</option>
+                <option value="lite">BANTAI Lite (3B Fast)</option>
               </select>
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="pref-language" className="block text-[#94a3b8]">
-                Primary Language
+              <label htmlFor="pref-language" className="block text-[#a3a8b8]">
+                Language
               </label>
               <select
                 id="pref-language"
                 value={language}
                 onChange={e => setLanguage(e.target.value as 'hinglish' | 'hindi' | 'english')}
-                className="w-full bg-[#07070f] border border-white/10 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#6366f1]"
+                className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl px-3 py-2 text-[#f4f1ea] focus:outline-none focus:border-[#f0b232]"
               >
                 {LANGUAGES.map(l => (
-                  <option key={l} value={l}>
-                    {l}
-                  </option>
+                  <option key={l} value={l}>{l}</option>
                 ))}
               </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="pref-voice" className="block text-[#94a3b8]">
-                Voice Profile &amp; Speed ({voiceSpeed.toFixed(1)}x)
-              </label>
-              <div className="flex gap-2">
-                <select
-                  id="pref-voice"
-                  value={voiceGender}
-                  onChange={e => setVoiceGender(e.target.value as 'male' | 'female')}
-                  className="bg-[#07070f] border border-white/10 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#6366f1]"
-                >
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                </select>
-                <input
-                  type="range"
-                  min={0.5}
-                  max={2.0}
-                  step={0.1}
-                  aria-label="Voice speed"
-                  value={voiceSpeed}
-                  onChange={e => setVoiceSpeed(parseFloat(e.target.value))}
-                  className="flex-1 accent-[#6366f1]"
-                />
-              </div>
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-4 pt-1 text-xs">
-            <label className="flex items-center gap-2 cursor-pointer text-[#cbd5e1]">
-              <input
-                type="checkbox"
-                checked={soundEffects}
-                onChange={e => setSoundEffects(e.target.checked)}
-                className="accent-[#6366f1]"
-              />
-              <span>Enable UI &amp; speech synthesis cues</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer text-[#cbd5e1]">
+            <label className="flex items-center gap-2 cursor-pointer text-[#ebe7de]">
               <input
                 type="checkbox"
                 checked={personalMemoryEnabled}
                 onChange={e => setPersonalMemoryEnabled(e.target.checked)}
-                className="accent-[#6366f1]"
+                className="accent-[#f0b232]"
               />
               <span>Personal memory extraction</span>
             </label>
-            <div className="flex items-center gap-2 text-[#cbd5e1]">
+            <div className="flex items-center gap-2 text-[#ebe7de]">
               <button
                 type="button"
                 role="switch"
@@ -383,7 +401,7 @@ export function SettingsView() {
                 aria-label="Toggle cross-user training opt-in"
                 onClick={() => setCrossUserOptIn(v => !v)}
                 className={`w-9 h-5 rounded-full transition-colors p-0.5 flex items-center ${
-                  crossUserOptIn ? 'bg-[#10b981] justify-end' : 'bg-white/15 justify-start'
+                  crossUserOptIn ? 'bg-[#10b981] justify-end' : 'bg-[#f4f1ea]/15 justify-start'
                 }`}
               >
                 <span className="w-4 h-4 rounded-full bg-white block" />
@@ -395,35 +413,35 @@ export function SettingsView() {
           <button
             type="submit"
             disabled={saving}
-            className="px-4 py-2 rounded-xl bg-[#6366f1] hover:bg-[#5558e6] disabled:opacity-50 text-white text-xs font-semibold"
+            className="px-4 py-2 rounded-xl bg-[#f0b232] hover:bg-[#ffd166] disabled:opacity-50 text-[#0a0a0f] text-xs font-bold"
           >
             {saving ? 'Saving...' : 'Save Preferences'}
           </button>
-
-          {voiceQuota && (
-            <div className="p-3 rounded-xl bg-[#07070f] border border-white/10 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="space-y-0.5">
-                <span className="font-mono text-[10px] uppercase text-[#64748b]">
-                  Local Voice Engine ({voiceQuota.engine}) · Zero API Keys
-                </span>
-                <p className="text-[#cbd5e1]">
-                  Server TTS budget today: <strong className="text-white">{voiceQuota.usedCharsToday}</strong> / {voiceQuota.limitCharsPerDay} chars
-                  {' '}({voiceQuota.remainingCharsToday} remaining)
-                </p>
-              </div>
-              <span className="text-[11px] font-mono text-[#10b981]">
-                Free Unlimited: {voiceQuota.freeLocalFallback}
-              </span>
-            </div>
-          )}
         </form>
 
-        {/* Two-Factor Authentication (TOTP MFA) */}
+        {/* Mobile App Pairing */}
+        {pairingUrls.length > 0 && (
+          <div className="surface-raised p-5 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <Smartphone size={16} className="text-[#f0b232]" />
+              <h3 className="text-sm font-bold text-[#f4f1ea]">Mobile App LAN Pairing URLs</h3>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {pairingUrls.map(url => (
+                <code key={url} className="px-2.5 py-1 rounded-lg bg-[#0a0a0f] border border-[#f4f1ea]/12 text-[11px] font-mono text-[#ffd166] select-all">
+                  {url}
+                </code>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Two-Factor Authentication */}
         <div className="surface-raised p-5 space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-2">
               <ShieldCheck size={16} className="text-[#10b981]" />
-              <h3 className="text-sm font-bold text-white">Two-Factor Authentication (TOTP)</h3>
+              <h3 className="text-sm font-bold text-[#f4f1ea]">Two-Factor Authentication (TOTP)</h3>
             </div>
 
             {!user?.mfaEnabled && !mfaSetupData && (
@@ -431,7 +449,7 @@ export function SettingsView() {
                 type="button"
                 disabled={saving}
                 onClick={handleStartMfaSetup}
-                className="px-3.5 py-1.5 rounded-lg bg-[#6366f1] hover:bg-[#5558e6] text-white text-xs font-semibold flex items-center gap-1.5"
+                className="px-3.5 py-1.5 rounded-lg bg-[#f0b232] hover:bg-[#ffd166] text-[#0a0a0f] text-xs font-bold flex items-center gap-1.5"
               >
                 <KeyRound size={13} />
                 <span>Setup Authenticator MFA</span>
@@ -442,50 +460,40 @@ export function SettingsView() {
               <button
                 type="button"
                 onClick={() => setDisableMfaOpen(true)}
-                className="px-3 py-1.5 rounded-lg bg-[#ef4444]/15 hover:bg-[#ef4444]/25 border border-[#ef4444]/30 text-[#fca5a5] text-xs font-semibold"
+                className="px-3 py-1.5 rounded-lg bg-[#ef4444]/15 border border-[#ef4444]/30 text-[#fca5a5] text-xs font-semibold"
               >
                 Disable MFA
               </button>
             )}
           </div>
 
-          <p className="text-xs text-[#94a3b8]">
-            Protect your account with RFC 6238 authenticator codes (Google Authenticator, 1Password, Bitwarden) plus single-use recovery codes.
-          </p>
-
           {mfaSetupData && (
-            <form onSubmit={handleConfirmMfa} className="p-4 rounded-xl bg-[#07070f] border border-[#6366f1]/40 space-y-3">
+            <form onSubmit={handleConfirmMfa} className="p-4 rounded-xl bg-[#0a0a0f] border border-[#f0b232]/40 space-y-3">
               <div className="space-y-1 text-xs">
-                <span className="font-mono text-[#64748b] uppercase text-[10px]">Manual Base32 Secret</span>
-                <p className="font-mono text-[#22d3ee] break-all select-all" data-testid="mfa-setup-secret">
+                <span className="font-mono text-[#6c7388] uppercase text-[10px]">Manual Base32 Secret</span>
+                <p className="font-mono text-[#ffd166] break-all select-all" data-testid="mfa-setup-secret">
                   {mfaSetupData.secret}
                 </p>
-                <span className="font-mono text-[#64748b] uppercase text-[10px] block pt-1">Provisioning URI</span>
-                <p className="font-mono text-[11px] text-[#94a3b8] break-all select-all">
-                  {mfaSetupData.otpauthUri}
-                </p>
               </div>
-
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <input
                   type="text"
                   value={mfaVerifyCode}
                   onChange={e => setMfaVerifyCode(e.target.value)}
                   placeholder="Enter 6-digit authenticator code"
-                  aria-label="Enter 6-digit authenticator code"
-                  className="flex-1 bg-[#0f0f1a] border border-white/10 rounded-lg px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-[#6366f1]"
+                  className="flex-1 bg-[#11121a] border border-[#f4f1ea]/12 rounded-lg px-3 py-2 text-xs text-[#f4f1ea] font-mono"
                 />
                 <button
                   type="submit"
                   disabled={saving || mfaVerifyCode.trim().length < 6}
-                  className="px-4 py-2 rounded-lg bg-[#10b981] hover:bg-[#059669] disabled:opacity-50 text-white text-xs font-semibold"
+                  className="px-4 py-2 rounded-lg bg-[#10b981] text-[#0a0a0f] text-xs font-bold"
                 >
                   Confirm &amp; Activate
                 </button>
                 <button
                   type="button"
                   onClick={() => setMfaSetupData(null)}
-                  className="px-3 py-2 rounded-lg bg-white/5 text-[#94a3b8] text-xs"
+                  className="px-3 py-2 rounded-lg bg-[#f4f1ea]/8 text-[#a3a8b8] text-xs"
                 >
                   Cancel
                 </button>
@@ -494,23 +502,21 @@ export function SettingsView() {
           )}
 
           {recoveryCodes && (
-            <div className="p-4 rounded-xl bg-[#f59e0b]/10 border border-[#f59e0b]/40 space-y-3">
+            <div className="p-4 rounded-xl bg-[#f0b232]/10 border border-[#f0b232]/40 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#fbbf24]">
-                  One-Time Recovery Codes (Store Securely)
-                </span>
+                <span className="text-xs font-bold text-[#ffd166]">One-Time Recovery Codes</span>
                 <button
                   type="button"
                   onClick={handleCopyRecoveryCodes}
-                  className="px-2.5 py-1 rounded-lg bg-black/30 text-[11px] text-white flex items-center gap-1"
+                  className="px-2.5 py-1 rounded-lg bg-black/40 text-[11px] text-[#f4f1ea] flex items-center gap-1"
                 >
                   {copiedRecovery ? <Check size={12} className="text-[#10b981]" /> : <Copy size={12} />}
                   <span>{copiedRecovery ? 'Copied' : 'Copy All'}</span>
                 </button>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs text-white">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs text-[#f4f1ea]">
                 {recoveryCodes.map(code => (
-                  <div key={code} className="px-2.5 py-1.5 rounded bg-[#07070f] border border-white/10 text-center">
+                  <div key={code} className="px-2.5 py-1.5 rounded bg-[#0a0a0f] border border-[#f4f1ea]/10 text-center">
                     {code}
                   </div>
                 ))}
@@ -519,38 +525,28 @@ export function SettingsView() {
           )}
 
           {disableMfaOpen && (
-            <form onSubmit={handleDisableMfa} className="p-4 rounded-xl bg-[#07070f] border border-[#ef4444]/30 space-y-3">
+            <form onSubmit={handleDisableMfa} className="p-4 rounded-xl bg-[#0a0a0f] border border-[#ef4444]/30 space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <input
                   type="password"
                   value={disableMfaPassword}
                   onChange={e => setDisableMfaPassword(e.target.value)}
                   placeholder="Current password"
-                  aria-label="Current password to disable MFA"
-                  className="bg-[#0f0f1a] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-[#ef4444]"
+                  className="bg-[#11121a] border border-[#f4f1ea]/12 rounded-lg px-3 py-2 text-xs text-[#f4f1ea]"
                 />
                 <input
                   type="text"
                   value={disableMfaCode}
                   onChange={e => setDisableMfaCode(e.target.value)}
                   placeholder="TOTP or Recovery code"
-                  aria-label="TOTP or Recovery code"
-                  className="bg-[#0f0f1a] border border-white/10 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#ef4444]"
+                  className="bg-[#11121a] border border-[#f4f1ea]/12 rounded-lg px-3 py-2 text-xs font-mono text-[#f4f1ea]"
                 />
               </div>
               <div className="flex gap-2">
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-4 py-2 rounded-lg bg-[#ef4444] hover:bg-[#dc2626] text-white text-xs font-semibold"
-                >
+                <button type="submit" disabled={saving} className="px-4 py-2 rounded-lg bg-[#ef4444] text-white text-xs font-semibold">
                   Confirm Disable MFA
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setDisableMfaOpen(false)}
-                  className="px-3 py-2 rounded-lg bg-white/5 text-[#94a3b8] text-xs"
-                >
+                <button type="button" onClick={() => setDisableMfaOpen(false)} className="px-3 py-2 rounded-lg bg-[#f4f1ea]/8 text-[#a3a8b8] text-xs">
                   Cancel
                 </button>
               </div>
@@ -558,83 +554,76 @@ export function SettingsView() {
           )}
         </div>
 
-        {/* Password Change & Session Controls */}
+        {/* Password & Sessions */}
         <form onSubmit={handleChangePassword} className="surface-raised p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <Lock size={16} className="text-[#6366f1]" />
-            <h3 className="text-sm font-bold text-white">Password &amp; Session Management</h3>
+            <Lock size={16} className="text-[#f0b232]" />
+            <h3 className="text-sm font-bold text-[#f4f1ea]">Password &amp; Session Management</h3>
           </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               type="password"
               value={currentPassword}
               onChange={e => setCurrentPassword(e.target.value)}
               placeholder="Current password"
-              aria-label="Current password"
-              className="bg-[#07070f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#6366f1]"
+              className="bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl px-3 py-2 text-xs text-[#f4f1ea]"
             />
             <input
               type="password"
               value={newPassword}
               onChange={e => setNewPassword(e.target.value)}
-              placeholder="New strong password (8-72 chars)"
-              aria-label="New password"
-              className="bg-[#07070f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#6366f1]"
+              placeholder="New password (8-72 chars)"
+              className="bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl px-3 py-2 text-xs text-[#f4f1ea]"
             />
           </div>
-
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="submit"
               disabled={saving || !currentPassword || !newPassword}
-              className="px-4 py-2 rounded-xl bg-[#6366f1] hover:bg-[#5558e6] disabled:opacity-40 text-white text-xs font-semibold"
+              className="px-4 py-2 rounded-xl bg-[#f0b232] hover:bg-[#ffd166] disabled:opacity-40 text-[#0a0a0f] text-xs font-bold"
             >
               Update Password
             </button>
-
             <button
               type="button"
               onClick={() => logout(false)}
-              className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-[#cbd5e1] text-xs font-semibold flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-xl bg-[#f4f1ea]/8 text-[#ebe7de] text-xs font-semibold flex items-center gap-1.5"
             >
               <LogOut size={13} />
               <span>Sign Out</span>
             </button>
-
             <button
               type="button"
               onClick={() => logout(true)}
-              className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-semibold"
+              className="px-3.5 py-2 rounded-xl bg-[#f0b232]/15 border border-[#f0b232]/30 text-[#ffd166] text-xs font-semibold"
             >
               Sign Out All Sessions
             </button>
           </div>
         </form>
 
-        {/* Danger Zone — Account & Sovereign Data Erasure */}
-        <div className="p-5 rounded-2xl bg-[#ef4444]/5 border border-[#ef4444]/30 space-y-3">
-          <div className="flex items-center gap-2 text-[#f87171]">
+        {/* Danger Zone */}
+        <div className="p-5 rounded-2xl bg-[#ef4444]/8 border border-[#ef4444]/30 space-y-3">
+          <div className="flex items-center gap-2 text-[#fca5a5]">
             <Trash2 size={16} />
             <h3 className="text-sm font-bold">Danger Zone — Erase Account &amp; Data</h3>
           </div>
           <p className="text-xs text-[#fca5a5]/80">
-            Permanently removes your user record, conversations, messages, memories, tasks, and knowledge chunks across MongoDB and Firebase.
+            Permanently erases your MongoDB profile &amp; UID along with all Firebase conversations, memories, and documents.
           </p>
           <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
             <input
               type="text"
               value={deleteConfirmText}
               onChange={e => setDeleteConfirmText(e.target.value)}
-              placeholder='Type DELETE to confirm'
-              aria-label="Type DELETE to confirm account erasure"
-              className="sm:w-56 bg-[#07070f] border border-[#ef4444]/30 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-[#94a3b8] focus:outline-none focus:border-[#ef4444]"
+              placeholder="Type DELETE to confirm"
+              className="sm:w-56 bg-[#0a0a0f] border border-[#ef4444]/30 rounded-xl px-3 py-2 text-xs font-mono text-[#f4f1ea]"
             />
             <button
               type="button"
               disabled={wiping || deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
               onClick={handleWipeAccount}
-              className="px-4 py-2 rounded-xl bg-[#ef4444] hover:bg-[#dc2626] disabled:opacity-40 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+              className="px-4 py-2 rounded-xl bg-[#ef4444] disabled:opacity-40 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
             >
               {wiping && <Loader2 size={13} className="animate-spin" />}
               <span>Delete Account Forever</span>

@@ -1,0 +1,14 @@
+# Exclude non-mobile workspace directories from EAS APK build context
+backend/
+frontend/web/
+models/
+training/
+docs/
+security/
+tests/
+docker/
+.venv/
+*.md
+*.jsonl
+*.safetensors
+*.gguf

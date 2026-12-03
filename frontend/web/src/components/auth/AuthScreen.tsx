@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Eye,
   EyeOff,
@@ -10,19 +10,38 @@ import {
   AtSign,
   AlertCircle,
   ShieldCheck,
-  KeyRound
+  KeyRound,
+  Phone,
+  MapPin
 } from 'lucide-react';
+import { UserSex } from '@bantai/shared';
 import { api } from '../../lib/api';
 import { useApp } from '../../context/AppContext';
 import { AutoEmblem } from '../auto/AutoEmblem';
 
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (cfg: { client_id: string; callback: (res: { credential?: string }) => void }) => void;
+          renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
+        };
+      };
+    };
+  }
+}
+
 export function AuthScreen() {
-  const { setUser, localWorkstationAvailable } = useApp();
+  const { setUser, localWorkstationAvailable, googleClientId } = useApp();
   const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
+  const [phone, setPhone] = useState('');
+  const [sex, setSex] = useState<UserSex>('prefer_not_to_say');
+  const [address, setAddress] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   const [mfaChallengeToken, setMfaChallengeToken] = useState<string | null>(null);
@@ -35,6 +54,76 @@ export function AuthScreen() {
 
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const googleBtnRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!googleClientId || mfaChallengeToken || mode === 'forgot') return;
+    let cancelled = false;
+
+    const initGsi = () => {
+      if (cancelled || !googleBtnRef.current || !window.google?.accounts?.id) return;
+      googleBtnRef.current.innerHTML = '';
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: async ({ credential }) => {
+          if (!credential) {
+            setError('Google sign-in did not return an ID token.');
+            return;
+          }
+          setError(null);
+          setSubmitting(true);
+          try {
+            const res = await api.googleAuth(credential);
+            if (res.mfaRequired && res.mfaChallengeToken) {
+              setMfaChallengeToken(res.mfaChallengeToken);
+              return;
+            }
+            if (res.user) setUser(res.user);
+          } catch (err) {
+            setError((err as Error).message || 'Google authentication failed.');
+          } finally {
+            setSubmitting(false);
+          }
+        }
+      });
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'filled_black',
+        size: 'large',
+        shape: 'pill',
+        text: 'continue_with',
+        width: 360
+      });
+    };
+
+    if (window.google?.accounts?.id) {
+      initGsi();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const existing = document.querySelector<HTMLScriptElement>('script[data-bantai-gsi="1"]');
+    if (existing) {
+      existing.addEventListener('load', initGsi);
+      return () => {
+        cancelled = true;
+        existing.removeEventListener('load', initGsi);
+      };
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.dataset.bantaiGsi = '1';
+    script.onload = initGsi;
+    document.head.appendChild(script);
+
+    return () => {
+      cancelled = true;
+      script.onload = null;
+    };
+  }, [googleClientId, mfaChallengeToken, mode, setUser]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,7 +210,10 @@ export function AuthScreen() {
           email: trimmedEmail,
           password,
           name: name.trim(),
-          username: username.trim()
+          username: username.trim(),
+          ...(phone.trim() ? { phone: phone.trim() } : {}),
+          ...(sex ? { sex } : {}),
+          ...(address.trim() ? { address: address.trim() } : {})
         });
         setUser(res.user);
       }
@@ -136,36 +228,29 @@ export function AuthScreen() {
     <div className="min-h-screen w-full bg-[#0a0a0f] asphalt-grain text-[#f4f1ea] flex items-center justify-center p-4 relative overflow-hidden font-sans">
       <div className="ambient-radial-bloom" />
 
-      <div className="w-full max-w-md rounded-2xl surface-floating p-6 sm:p-8 space-y-6 relative z-10 border border-[#f4f1ea]/12">
-        <div className="flex flex-col items-center text-center space-y-2.5">
-          <div className="w-14 h-14 rounded-2xl bg-[#11121a] border border-[#f0b232]/40 flex items-center justify-center shadow-[0_0_24px_rgba(240,178,50,0.3)]">
-            {mfaChallengeToken ? <ShieldCheck size={24} className="text-[#10b981]" /> : <AutoEmblem size={34} />}
+      <div className="w-full max-w-md rounded-2xl surface-floating p-6 sm:p-8 space-y-5 relative z-10 border border-[#f4f1ea]/12">
+        <div className="flex flex-col items-center text-center space-y-2">
+          <div className="w-12 h-12 rounded-2xl bg-[#11121a] border border-[#f0b232]/40 flex items-center justify-center shadow-[0_0_24px_-4px_rgba(240,178,50,0.45)]">
+            <AutoEmblem size={30} />
           </div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-[#f4f1ea]">BANTAI</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-gradient-hero">BANTAI</h1>
           <p className="text-xs font-mono text-[#f0b232]">Apna Model. Apna Dimaag. Apna AI.</p>
           <p className="text-xs text-[#a3a8b8]">
-            {mfaChallengeToken
-              ? 'Enter your 6-digit authenticator code to continue.'
-              : mode === 'forgot'
-              ? 'Reset your password using a one-time email code.'
-              : mode === 'login'
-              ? 'Private local AI assistant. Your chats stay on your machine.'
-              : 'Create your private BANTAI account in seconds.'}
+            Private AI workbench with MongoDB UID identity &amp; Firebase isolated chats.
           </p>
         </div>
 
         {!mfaChallengeToken && mode !== 'forgot' && (
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0a0a0f] border border-[#f4f1ea]/8">
+          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#0a0a0f] border border-[#f4f1ea]/8 text-xs font-semibold">
             <button
               type="button"
               onClick={() => {
                 setMode('login');
                 setError(null);
+                setInfoMessage(null);
               }}
-              className={`py-2.5 rounded-lg text-xs font-bold transition-all ${
-                mode === 'login'
-                  ? 'bg-[#f0b232] text-[#0a0a0f] shadow-[0_0_14px_rgba(240,178,50,0.38)]'
-                  : 'text-[#a3a8b8] hover:text-[#f4f1ea]'
+              className={`py-2 rounded-lg transition-all ${
+                mode === 'login' ? 'bg-[#f0b232] text-[#0a0a0f]' : 'text-[#a3a8b8] hover:text-[#f4f1ea]'
               }`}
             >
               Sign In
@@ -175,11 +260,10 @@ export function AuthScreen() {
               onClick={() => {
                 setMode('signup');
                 setError(null);
+                setInfoMessage(null);
               }}
-              className={`py-2.5 rounded-lg text-xs font-bold transition-all ${
-                mode === 'signup'
-                  ? 'bg-[#f0b232] text-[#0a0a0f] shadow-[0_0_14px_rgba(240,178,50,0.38)]'
-                  : 'text-[#a3a8b8] hover:text-[#f4f1ea]'
+              className={`py-2 rounded-lg transition-all ${
+                mode === 'signup' ? 'bg-[#f0b232] text-[#0a0a0f]' : 'text-[#a3a8b8] hover:text-[#f4f1ea]'
               }`}
             >
               Create Account
@@ -188,42 +272,35 @@ export function AuthScreen() {
         )}
 
         {error && (
-          <div
-            role="alert"
-            className="flex items-start gap-2.5 p-3 rounded-xl bg-[#ef4444]/12 border border-[#ef4444]/35 text-xs text-[#fca5a5]"
-          >
-            <AlertCircle size={16} className="shrink-0 mt-0.5 text-[#ef4444]" />
+          <div role="alert" className="p-3 rounded-xl bg-[#ef4444]/12 border border-[#ef4444]/35 text-[#fca5a5] text-xs flex items-center gap-2">
+            <AlertCircle size={15} className="shrink-0 text-[#ef4444]" />
             <span>{error}</span>
           </div>
         )}
 
         {infoMessage && (
-          <div className="p-3 rounded-xl bg-[#f0b232]/12 border border-[#f0b232]/35 text-xs text-[#ffd166]">
-            {infoMessage}
+          <div className="p-3 rounded-xl bg-[#10b981]/12 border border-[#10b981]/35 text-[#6ee7b7] text-xs flex items-center gap-2">
+            <ShieldCheck size={15} className="shrink-0 text-[#10b981]" />
+            <span>{infoMessage}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           {mfaChallengeToken ? (
-            <>
-              <div>
-                <label htmlFor="auth-mfa-code" className="block text-xs font-medium text-[#a3a8b8] mb-1.5">
-                  Authenticator 6-Digit Code or Recovery Code
-                </label>
-                <div className="relative">
-                  <KeyRound size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6c7388]" />
-                  <input
-                    id="auth-mfa-code"
-                    type="text"
-                    required
-                    autoFocus
-                    value={mfaCode}
-                    onChange={e => setMfaCode(e.target.value)}
-                    placeholder="123456 or ABCD-1234"
-                    className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl pl-9 pr-3 py-2.5 text-xs font-mono text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
-                  />
-                </div>
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 text-xs text-[#f0b232] font-semibold">
+                <KeyRound size={15} />
+                <span>Two-Factor Verification Required</span>
               </div>
+              <input
+                type="text"
+                required
+                autoFocus
+                value={mfaCode}
+                onChange={e => setMfaCode(e.target.value)}
+                placeholder="6-digit authenticator or recovery code"
+                className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl px-3.5 py-2.5 text-sm font-mono text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
+              />
               <button
                 type="button"
                 onClick={() => {
@@ -235,12 +312,12 @@ export function AuthScreen() {
               >
                 Back to Sign In
               </button>
-            </>
+            </div>
           ) : mode === 'forgot' ? (
             <>
               <div>
                 <label htmlFor="auth-forgot-email" className="block text-xs font-medium text-[#a3a8b8] mb-1.5">
-                  Account Email Address
+                  Account Email
                 </label>
                 <div className="relative">
                   <Mail size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6c7388]" />
@@ -308,52 +385,95 @@ export function AuthScreen() {
             <>
               {mode === 'signup' && (
                 <>
-                  <div>
-                    <label htmlFor="auth-name" className="block text-xs font-medium text-[#a3a8b8] mb-1.5">
-                      Full Name
-                    </label>
-                    <div className="relative">
-                      <UserIcon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6c7388]" />
-                      <input
-                        id="auth-name"
-                        type="text"
-                        required
-                        minLength={2}
-                        maxLength={100}
-                        autoComplete="name"
-                        value={name}
-                        onChange={e => setName(e.target.value)}
-                        placeholder="Enter your name"
-                        className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl pl-9 pr-3 py-2.5 text-xs text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
-                      />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="auth-name" className="block text-xs font-medium text-[#a3a8b8] mb-1">
+                        Full Name
+                      </label>
+                      <div className="relative">
+                        <UserIcon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6c7388]" />
+                        <input
+                          id="auth-name"
+                          type="text"
+                          required
+                          minLength={2}
+                          maxLength={100}
+                          autoComplete="name"
+                          value={name}
+                          onChange={e => setName(e.target.value)}
+                          placeholder="Your name"
+                          className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl pl-9 pr-3 py-2.5 text-xs text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="auth-username" className="block text-xs font-medium text-[#a3a8b8] mb-1">
+                        Username
+                      </label>
+                      <div className="relative">
+                        <AtSign size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6c7388]" />
+                        <input
+                          id="auth-username"
+                          type="text"
+                          required
+                          minLength={3}
+                          maxLength={40}
+                          autoComplete="username"
+                          value={username}
+                          onChange={e => setUsername(e.target.value)}
+                          placeholder="handle"
+                          className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl pl-9 pr-3 py-2.5 text-xs text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
+                        />
+                      </div>
                     </div>
                   </div>
 
-                  <div>
-                    <label htmlFor="auth-username" className="block text-xs font-medium text-[#a3a8b8] mb-1.5">
-                      Username
-                    </label>
-                    <div className="relative">
-                      <AtSign size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6c7388]" />
-                      <input
-                        id="auth-username"
-                        type="text"
-                        required
-                        minLength={3}
-                        maxLength={40}
-                        autoComplete="username"
-                        value={username}
-                        onChange={e => setUsername(e.target.value)}
-                        placeholder="choose_a_handle"
-                        className="w-full bg-[#0a0a0f] border border-[#f4f1ea]/12 rounded-xl pl-9 pr-3 py-2.5 text-xs text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
-                      />
+                  <details className="rounded-xl bg-[#0a0a0f]/60 border border-[#f4f1ea]/8 p-3 text-xs">
+                    <summary className="cursor-pointer text-[#a3a8b8] hover:text-[#f4f1ea] font-medium">
+                      Optional Personal Info (Encrypted in MongoDB)
+                    </summary>
+                    <div className="mt-3 space-y-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="relative">
+                          <Phone size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6c7388]" />
+                          <input
+                            type="tel"
+                            value={phone}
+                            onChange={e => setPhone(e.target.value)}
+                            placeholder="Phone (+91...)"
+                            className="w-full bg-[#11121a] border border-[#f4f1ea]/10 rounded-lg pl-8 pr-2.5 py-2 text-xs text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
+                          />
+                        </div>
+                        <select
+                          aria-label="Sex"
+                          value={sex}
+                          onChange={e => setSex(e.target.value as UserSex)}
+                          className="w-full bg-[#11121a] border border-[#f4f1ea]/10 rounded-lg px-2.5 py-2 text-xs text-[#f4f1ea] focus:outline-none focus:border-[#f0b232]"
+                        >
+                          <option value="prefer_not_to_say">Prefer not to say</option>
+                          <option value="male">Male</option>
+                          <option value="female">Female</option>
+                          <option value="other">Other</option>
+                        </select>
+                      </div>
+                      <div className="relative">
+                        <MapPin size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6c7388]" />
+                        <input
+                          type="text"
+                          value={address}
+                          onChange={e => setAddress(e.target.value)}
+                          placeholder="City / Address"
+                          className="w-full bg-[#11121a] border border-[#f4f1ea]/10 rounded-lg pl-8 pr-2.5 py-2 text-xs text-[#f4f1ea] placeholder-[#6c7388] focus:outline-none focus:border-[#f0b232]"
+                        />
+                      </div>
                     </div>
-                  </div>
+                  </details>
                 </>
               )}
 
               <div>
-                <label htmlFor="auth-email" className="block text-xs font-medium text-[#a3a8b8] mb-1.5">
+                <label htmlFor="auth-email" className="block text-xs font-medium text-[#a3a8b8] mb-1">
                   Email Address
                 </label>
                 <div className="relative">
@@ -372,7 +492,7 @@ export function AuthScreen() {
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1.5">
+                <div className="flex items-center justify-between mb-1">
                   <label htmlFor="auth-password" className="block text-xs font-medium text-[#a3a8b8]">
                     Password
                   </label>
@@ -434,6 +554,31 @@ export function AuthScreen() {
               ? 'Sign In'
               : 'Create Account'}
           </button>
+
+          {!mfaChallengeToken && mode !== 'forgot' && (
+            <div className="pt-1 space-y-2.5">
+              <div className="flex items-center gap-2 text-[10px] font-mono uppercase text-[#6c7388]">
+                <span className="h-px flex-1 bg-[#f4f1ea]/8" />
+                <span>or</span>
+                <span className="h-px flex-1 bg-[#f4f1ea]/8" />
+              </div>
+
+              {googleClientId ? (
+                <div ref={googleBtnRef} className="flex justify-center min-h-[40px]" />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInfoMessage('Set GOOGLE_CLIENT_ID in .env and restart backend to activate Google Sign-In.')
+                  }
+                  className="w-full py-2.5 rounded-xl bg-[#11121a] hover:bg-[#171925] border border-[#f4f1ea]/12 text-[#f4f1ea] text-xs font-medium transition-colors flex items-center justify-center gap-2 min-h-[40px]"
+                >
+                  <span className="font-bold text-[#f0b232]">G</span>
+                  <span>Continue with Google (Configure Client ID)</span>
+                </button>
+              )}
+            </div>
+          )}
 
           {localWorkstationAvailable && !mfaChallengeToken && mode !== 'forgot' && (
             <button

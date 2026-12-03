@@ -17,15 +17,15 @@ export interface ModelInfo {
 
 export const APP_MODELS: ModelInfo[] = [
   {
-    id: 'chhotu',
-    name: 'BANTAI Chhotu',
-    shortName: 'Chhotu',
-    displayName: 'BANTAI Chhotu (3B)',
+    id: 'lite',
+    name: 'BANTAI Lite',
+    shortName: 'Lite',
+    displayName: 'BANTAI Lite (3B)',
     baseModel: 'qwen2.5:3b',
     parameters: '3B',
-    tagline: 'Light & instant replies.',
-    consumerLabel: 'Quick & Light — works smoothly on everyday laptops',
-    description: 'Fast, lightweight local assistant for quick lookups, summaries, and everyday chat.',
+    tagline: 'Fast & lightweight for everyday questions.',
+    consumerLabel: 'Fast & Lightweight — smooth on 4 GB RAM laptops',
+    description: 'Optimized for instant replies, quick summaries, and smooth performance on 4 GB RAM laptops without a dedicated GPU.',
     ramRequirement: '4 GB',
     vramRequirement: 'None',
     hardware: 'Any CPU or basic laptop',
@@ -33,15 +33,15 @@ export const APP_MODELS: ModelInfo[] = [
     roadSpeed: 6.8
   },
   {
-    id: 'bhai',
-    name: 'BANTAI Bhai',
-    shortName: 'Bhai',
-    displayName: 'BANTAI Bhai (7B - Default)',
+    id: 'pro',
+    name: 'BANTAI Pro',
+    shortName: 'Pro',
+    displayName: 'BANTAI Pro (7B - Default)',
     baseModel: 'qwen2.5:7b',
     parameters: '7B',
-    tagline: 'Smart & balanced everyday driver.',
-    consumerLabel: 'Smart & Balanced — deeper thinking for writing & coding',
-    description: 'Your all-round local assistant for nuanced Hinglish/English conversations, planning, and code.',
+    tagline: 'Balanced intelligence for coding & deep work.',
+    consumerLabel: 'Deep & Balanced — coding, reasoning & Hinglish',
+    description: 'Default model for accurate software engineering, structured reasoning, document Q&A, and natural bilingual English/Hinglish.',
     ramRequirement: '8 GB',
     vramRequirement: '6 GB',
     hardware: 'Standard laptop GPU / 8 GB+ RAM',
@@ -56,14 +56,13 @@ export function resolveModel(modelId?: string): ModelInfo {
   }
 
   const normalized = modelId.toLowerCase().trim();
+  if (normalized === 'lite' || normalized === 'chhotu' || normalized.includes('3b')) {
+    return APP_MODELS[0];
+  }
+  if (normalized === 'pro' || normalized === 'bhai' || normalized.includes('7b')) {
+    return APP_MODELS[1];
+  }
 
-  const directMatch = APP_MODELS.find(m => m.id === normalized);
-  if (directMatch) return directMatch;
-
-  const shortMatch = APP_MODELS.find(m => normalized.includes(m.shortName.toLowerCase()));
-  if (shortMatch) return shortMatch;
-
-  if (normalized.includes('3b') || normalized.includes('chhotu')) return APP_MODELS[0];
-
-  return APP_MODELS[1] || APP_MODELS[0];
+  const directMatch = APP_MODELS.find(m => m.id === normalized || m.shortName.toLowerCase() === normalized);
+  return directMatch || APP_MODELS[1] || APP_MODELS[0];
 }

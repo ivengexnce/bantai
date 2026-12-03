@@ -8,16 +8,48 @@ import { personalMemoryService } from '../services/memory/memory.service';
 import { ragService } from '../services/rag/rag.service';
 import { sanitizeForLog, sendInternalError, sendResourceError } from '../utils/security';
 import { learningService } from '../services/learning/learning.service';
-import { collectiveSkillService } from '../services/learning/collective_skill.service';
+import { detectNextTurnComplaint, QUALITY_EXPORT_THRESHOLD, scoreFromMessageSignals } from '../services/learning/signal_scoring';
 import {
   CreateConversationSchema,
   SendMessageRequestSchema,
   MessageFeedbackSchema,
+  MessageSignalSchema,
   FirestoreConversation,
   FirestoreMessage,
+  MessageSignals,
   ChatStreamChunk,
   ToolCallExecution
 } from '@bantai/shared';
+
+export async function syncTurnToLearningBuffer(userId: string, messageId: string): Promise<void> {
+  const fbCtx = await firebaseFirestoreService.getMessageFeedbackContext(userId, messageId);
+  if (!fbCtx) return;
+
+  const score = fbCtx.signals?.qualityScore ?? scoreFromMessageSignals(
+    fbCtx.signals,
+    fbCtx.feedback?.rating,
+    Boolean(fbCtx.feedback?.correctionText && fbCtx.feedback.correctionText.trim().length >= 10)
+  );
+
+  // Skip persisting untouched neutral turns or negative-only non-DPO turns without explicit feedback
+  const hasExisting = Boolean(fbCtx.feedback || fbCtx.firstRejectedAttempt || score >= QUALITY_EXPORT_THRESHOLD);
+  if (!hasExisting && !fbCtx.signals?.replacedByMessageId) {
+    return;
+  }
+
+  await learningService.syncBehavioralTurn({
+    userId,
+    messageId,
+    userQuery: fbCtx.userQuery,
+    assistantResponse: fbCtx.assistantResponse,
+    personalityMode: fbCtx.personalityMode,
+    usedPrivateContext: fbCtx.usedPrivateContext,
+    signals: fbCtx.signals,
+    thumbs: fbCtx.feedback?.rating,
+    correction: fbCtx.feedback?.correctionText,
+    rejectedAttempt: fbCtx.firstRejectedAttempt
+  });
+}
 
 export class ChatController {
   async createConversation(req: AuthenticatedRequest, res: Response) {
@@ -94,8 +126,8 @@ export class ChatController {
       const { messageId, rating, reason, correctionText } = parsed.data;
       const ok = await firebaseFirestoreService.recordFeedback(req.user!.userId, messageId, {
         rating,
-        reason,
-        correctionText,
+        ...(reason ? { reason } : {}),
+        ...(correctionText ? { correctionText } : {}),
         submittedAt: new Date().toISOString()
       });
 
@@ -103,7 +135,7 @@ export class ChatController {
         return res.status(404).json({ success: false, error: 'Message not found' });
       }
 
-      // Connect explicit opt-in feedback into PII-scrubbed LoRA training buffer & anonymized collective skill pool
+      // Connect explicit opt-in feedback into PII-scrubbed LoRA training buffer (skipped if private RAG/memory context was used)
       const fbCtx = await firebaseFirestoreService.getMessageFeedbackContext(req.user!.userId, messageId);
       if (fbCtx) {
         await learningService.recordTrainingExample(
@@ -112,20 +144,44 @@ export class ChatController {
           fbCtx.assistantResponse,
           rating,
           correctionText,
-          fbCtx.personalityMode
+          fbCtx.personalityMode,
+          Boolean(fbCtx.usedPrivateContext),
+          {
+            sourceMessageId: messageId,
+            signals: fbCtx.signals,
+            rejectedAttempt: fbCtx.firstRejectedAttempt
+          }
         );
-        await collectiveSkillService.publishFromFeedback({
-          userId: req.user!.userId,
-          userQuery: fbCtx.userQuery,
-          assistantResponse: fbCtx.assistantResponse,
-          rating,
-          correction: correctionText,
-          usedPrivateContext: fbCtx.usedPrivateContext
-        });
       }
       return res.json({ success: true });
     } catch (err) {
       return sendInternalError(res, 'ChatController.recordFeedback', err);
+    }
+  }
+
+  async recordSignal(req: AuthenticatedRequest, res: Response) {
+    try {
+      const parsed = MessageSignalSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
+      }
+
+      const { messageId, signal } = parsed.data;
+      const now = new Date().toISOString();
+      const patch: Partial<MessageSignals> =
+        signal === 'copied'
+          ? { copied: true, copiedAt: now }
+          : { stopEarly: true };
+
+      const updated = await firebaseFirestoreService.updateMessageSignals(req.user!.userId, messageId, patch);
+      if (!updated) {
+        return res.status(404).json({ success: false, error: 'Message not found' });
+      }
+
+      await syncTurnToLearningBuffer(req.user!.userId, messageId);
+      return res.json({ success: true, data: { qualityScore: updated.signals?.qualityScore ?? 0.5 } });
+    } catch (err) {
+      return sendInternalError(res, 'ChatController.recordSignal', err);
     }
   }
 
@@ -140,7 +196,7 @@ export class ChatController {
       }
 
       const userId = req.user!.userId;
-      const { conversationId, content, personalityMode, modelId } = parsed.data;
+      const { conversationId, content, personalityMode, modelId, regenerateOfMessageId } = parsed.data;
 
       // Verify conversation ownership
       const conv = await firebaseFirestoreService.getConversationById(userId, conversationId);
@@ -177,9 +233,6 @@ export class ChatController {
 
       const memoryContext = await personalMemoryService.getFormattedMemoryContext(userId, content);
       const ragResults = await ragService.searchRelevant(userId, content, 2);
-      const collectiveGuidance = ragResults.length === 0
-        ? await collectiveSkillService.findRelevantGuidance(content, 2, 700)
-        : '';
 
       let contextAdditions = `${userContext}\n\n${memoryContext || ''}`.trim();
 
@@ -188,13 +241,40 @@ export class ChatController {
           ragResults.map(r => `- ${r.chunk.text.slice(0, 500)}`).join('\n');
         contextAdditions = `${contextAdditions}\n\n${ragContext}`;
       }
-      if (collectiveGuidance) {
-        contextAdditions = `${contextAdditions}\n\n${collectiveGuidance}`;
-      }
 
       // Fetch history messages and apply sliding-window token budget (~2250 tokens max) for 3B/7B speed
       const fullHistory = await firebaseFirestoreService.getMessages(userId, conversationId);
       const history = trimHistoryToBudget(fullHistory, 9000);
+
+      // Evaluate prior assistant turn for regenerate chain vs natural next-turn reaction
+      let regenerateTargetId: string | undefined;
+      let nextIterationCount = 1;
+      if (regenerateOfMessageId) {
+        const regenTarget = fullHistory.find(m => m.id === regenerateOfMessageId && m.role === 'assistant');
+        if (regenTarget) {
+          regenerateTargetId = regenTarget.id;
+          nextIterationCount = Math.min(20, (regenTarget.signals?.iterationCount || 1) + 1);
+        }
+      } else {
+        const prevAssistant = [...fullHistory].reverse().find(m => m.role === 'assistant');
+        if (
+          prevAssistant &&
+          prevAssistant.id !== userMessageId &&
+          !prevAssistant.signals?.stopEarly &&
+          !prevAssistant.signals?.replacedByMessageId &&
+          prevAssistant.signals?.userContinuedNextTurn === undefined &&
+          prevAssistant.signals?.nextTurnComplained === undefined
+        ) {
+          const complained = detectNextTurnComplaint(content);
+          firebaseFirestoreService
+            .updateMessageSignals(userId, prevAssistant.id, {
+              userContinuedNextTurn: !complained,
+              nextTurnComplained: complained
+            })
+            .then(() => syncTurnToLearningBuffer(userId, prevAssistant.id))
+            .catch(err => console.warn('[ChatController.nextTurnSignal]', sanitizeForLog(err)));
+        }
+      }
 
       // 3. Setup Server-Sent Events headers
       let clientDisconnected = false;
@@ -235,6 +315,20 @@ export class ChatController {
 
       // 5. Save final Assistant Message to Firestore
       const toolCallsArr = Array.from(recordedToolCalls.values());
+      const nowAssistant = new Date().toISOString();
+      const initialSignals: MessageSignals | undefined =
+        clientDisconnected || nextIterationCount > 1
+          ? {
+              ...(nextIterationCount > 1 ? { iterationCount: nextIterationCount } : {}),
+              ...(clientDisconnected ? { stopEarly: true } : {}),
+              qualityScore: scoreFromMessageSignals({
+                ...(nextIterationCount > 1 ? { iterationCount: nextIterationCount } : {}),
+                ...(clientDisconnected ? { stopEarly: true } : {})
+              }),
+              updatedAt: nowAssistant
+            }
+          : undefined;
+
       const assistantMessage: FirestoreMessage = {
         id: assistantMsgId,
         conversationId,
@@ -244,10 +338,19 @@ export class ChatController {
         personalityMode: activeMode,
         modelUsed: activeModel,
         usedPrivateContext: Boolean(memoryContext || ragResults.length > 0),
+        ...(initialSignals ? { signals: initialSignals } : {}),
         ...(toolCallsArr.length > 0 ? { toolCalls: toolCallsArr } : {}),
-        createdAt: new Date().toISOString()
+        createdAt: nowAssistant
       };
       await firebaseFirestoreService.addMessage(assistantMessage);
+
+      // Link regenerated attempt #N-1 -> #N for automatic negative marking & DPO pairing
+      if (regenerateTargetId && assistantContent.trim().length > 0) {
+        await firebaseFirestoreService.updateMessageSignals(userId, regenerateTargetId, {
+          replacedByMessageId: assistantMsgId
+        });
+        await syncTurnToLearningBuffer(userId, regenerateTargetId);
+      }
 
       // Update conversation title if first message
       if (conv.messageCount <= 2 && content.length > 0) {

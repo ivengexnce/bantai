@@ -3,13 +3,12 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { config } from './config/env';
 import { isAllowedOrigin } from './config/origins';
-import { authRateLimiter, voiceRateLimiter, generalRateLimiter } from './middleware/rate-limit.middleware';
+import { authRateLimiter, generalRateLimiter } from './middleware/rate-limit.middleware';
 import { rejectUnsafePayloadKeys } from './middleware/sanitize.middleware';
 import authRoutes from './routes/auth.routes';
 import chatRoutes from './routes/chat.routes';
 import assistantRoutes from './routes/assistant.routes';
 import learningRoutes from './routes/learning.routes';
-import voiceRoutes from './routes/voice.routes';
 import { inferenceService } from './services/ai/inference.service';
 import { sanitizeForLog } from './utils/security';
 
@@ -67,7 +66,7 @@ app.use(cors({
 app.use('/api', generalRateLimiter);
 
 // Export individual limiters for route-level use
-export { authRateLimiter, voiceRateLimiter };
+export { authRateLimiter };
 
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
@@ -99,7 +98,6 @@ app.use('/api/auth', authRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/assistant', assistantRoutes);
 app.use('/api/learning', learningRoutes);
-app.use('/api/voice', voiceRoutes);
 
 // Global Error Handler (sanitized for production)
 app.use((err: Error & { status?: number; type?: string }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

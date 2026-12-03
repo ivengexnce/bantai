@@ -84,16 +84,16 @@ describe('BANTAI 4 Differentiator Pillars — Verification Suite', () => {
       baseModel: 'Qwen/Qwen2.5-3B-Instruct',
       evalScore: 88.5,
       datasetVersion: manifest.version,
-      adapterId: 'bantai-chhotu:v-strong'
+      adapterId: 'bantai-lite:v-strong'
     });
     const promoted = await modelGovernanceService.promoteVersion('v-strong-test');
     expect(promoted.registry.active_version).toBe('v-strong-test');
     expect(promoted.modelfileContent).toContain('FROM qwen2.5:3b');
-    expect(stateStore.getSync<string>(`${OLLAMA_MODEL_OVERRIDE_KEY}bantai-chhotu`)).toBe('bantai-chhotu:v-strong');
+    expect(stateStore.getSync<string>(`${OLLAMA_MODEL_OVERRIDE_KEY}bantai-lite`)).toBe('bantai-lite:v-strong');
 
     const rolledBack = await modelGovernanceService.rollbackVersion('v1.0-default');
     expect(rolledBack.active_version).toBe('v1.0-default');
-    expect(stateStore.getSync<string>(`${OLLAMA_MODEL_OVERRIDE_KEY}bantai-chhotu`)).toBeNull();
+    expect(stateStore.getSync<string>(`${OLLAMA_MODEL_OVERRIDE_KEY}bantai-lite`)).toBeNull();
   });
 
   test('Pillar 2: Enforces modifiedParameters diff approval, TOTP step-up for high risk, audit trail, and in-chat /calc', async () => {
@@ -218,29 +218,12 @@ describe('BANTAI 4 Differentiator Pillars — Verification Suite', () => {
     expect(queryRes.body.data.length).toBeGreaterThan(0);
     expect(queryRes.body.data[0].filename).toBe('kiraya_contract.txt');
 
-    // Verify Voice Quota & Local Voices endpoints + Runtime Pairing Guide endpoint
-    const quotaRes = await request(app)
-      .get('/api/voice/quota')
-      .set('Authorization', `Bearer ${u.token}`);
-    expect(quotaRes.status).toBe(200);
-    expect(typeof quotaRes.body.data.remainingCharsToday).toBe('number');
-    expect(quotaRes.body.data.zeroKeyLocal).toBe(true);
-    expect(quotaRes.body.data.freeLocalFallback).toContain('web-speech');
-
-    const voicesRes = await request(app)
-      .get('/api/voice/voices')
-      .set('Authorization', `Bearer ${u.token}`);
-    expect(voicesRes.status).toBe(200);
-    expect(voicesRes.body.data.zeroKeyLocal).toBe(true);
-    expect(Array.isArray(voicesRes.body.data.voices)).toBe(true);
-    expect(voicesRes.body.data.voices.length).toBeGreaterThan(0);
-
     const guideRes = await request(app)
       .get('/api/learning/runtime-guide')
       .set('Authorization', `Bearer ${u.token}`);
     expect(guideRes.status).toBe(200);
     expect(Array.isArray(guideRes.body.data.mobilePairingUrls)).toBe(true);
-    expect(guideRes.body.data.setupCommands.pullBhai).toContain('ollama');
+    expect(guideRes.body.data.setupCommands.pullPro).toContain('ollama');
 
     // Ensure user record untouched cleanly
     const stored = await mongoUserService.findById(u.userId);

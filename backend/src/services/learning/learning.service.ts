@@ -1,13 +1,22 @@
-import { getSystemPromptForMode, PersonalityMode, SafeUserProfile } from '@bantai/shared';
+import { getSystemPromptForMode, MessageSignals, PersonalityMode, SafeUserProfile } from '@bantai/shared';
 import { mongoUserService } from '../database/mongo.service';
 import fs from 'fs';
 import path from 'path';
 import { config } from '../../config/env';
 import { writeTextAtomic } from '../../utils/atomic_fs';
+import {
+  computeTurnQualityScore,
+  detectNextTurnComplaint,
+  QUALITY_EXPORT_THRESHOLD,
+  scoreFromMessageSignals
+} from './signal_scoring';
+
+export { computeTurnQualityScore, detectNextTurnComplaint, QUALITY_EXPORT_THRESHOLD, scoreFromMessageSignals };
 
 export interface TrainingExample {
   id: string;
   sourceUserId: string;
+  sourceMessageId?: string;
   personalityMode?: PersonalityMode;
   systemPrompt?: string;
   consentTimestamp: string;
@@ -18,6 +27,7 @@ export interface TrainingExample {
     content: string;
   }>;
   rejectedResponse?: string;
+  signals?: MessageSignals;
   qualityScore: number;
   piiScrubbed: boolean;
   collectedAt: string;
@@ -71,19 +81,58 @@ export class LearningService {
       }
     };
 
-    // 1. Secret tokens, Bearer auth, JWTs, AWS keys, and DB URIs (highest priority before phones)
+    // 1. Secret tokens, Bearer auth, JWTs, AWS keys, and DB URIs (highest priority before IDs/phones)
     redact(/(sk-[a-zA-Z0-9_\-]{16,}|ghp_[a-zA-Z0-9_\-]{20,}|AIza[0-9A-Za-z-_]{35}|AKIA[0-9A-Z]{16})/g, '[REDACTED_TOKEN]');
     redact(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED_TOKEN]');
     redact(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}/g, '[REDACTED_TOKEN]');
     redact(/((?:mongodb(?:\+srv)?|postgres(?:ql)?|redis):\/\/[^:\s/@]+:)([^@\s/]+)(@)/gi, '$1[REDACTED_SECRET]$3');
 
-    // 2. Email regex
+    // 2. OS user home paths (Windows C:\Users\<name>, macOS /Users/<name>, Linux /home/<name>)
+    redact(/([A-Za-z]:\\Users\\|(?<![A-Za-z0-9.-])\/(?:Users|home)\/)([^\s\\/"'`]+)/g, '$1[REDACTED_USER]');
+
+    // 3. National / Tax IDs (Indian PAN & 12-digit Aadhaar) before phone regex
+    redact(/\b[A-Z]{5}[0-9]{4}[A-Z]\b/g, '[REDACTED_ID]');
+    redact(/\b\d{4}[-\s]\d{4}[-\s]\d{4}\b/g, '[REDACTED_ID]');
+    redact(/\b[2-9]\d{11}\b/g, '[REDACTED_ID]');
+
+    // 4. Email regex
     redact(/[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+/g, '[REDACTED_EMAIL]');
 
-    // 3. Phone regex (international & Indian formats with word boundaries)
+    // 5. Phone regex (international & Indian formats with word boundaries)
     redact(/(?:\+?\d{1,3}[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?)\d{3}[-.\s]?\d{4}\b/g, '[REDACTED_PHONE]');
 
     return { cleanText: clean, hadPII };
+  }
+
+  /**
+   * Scrubs generic PII patterns plus the user's own registered profile fields.
+   */
+  private scrubProfilePII(
+    text: string,
+    profile: { email?: string; phone?: string; address?: string }
+  ): { cleanText: string; hadPII: boolean } {
+    const base = this.scrubPII(text);
+    let cleanText = base.cleanText;
+    let hadPII = base.hadPII;
+
+    const escapeRegExp = (val: string) => val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const replacements: Array<{ value?: string; minLen: number; token: string }> = [
+      { value: profile.email, minLen: 5, token: '[REDACTED_EMAIL]' },
+      { value: profile.phone, minLen: 5, token: '[REDACTED_PHONE]' },
+      { value: profile.address, minLen: 6, token: '[REDACTED_ADDRESS]' }
+    ];
+
+    for (const item of replacements) {
+      const val = item.value?.trim();
+      if (!val || val.length < item.minLen) continue;
+      const rx = new RegExp(escapeRegExp(val), 'gi');
+      if (rx.test(cleanText)) {
+        cleanText = cleanText.replace(rx, item.token);
+        hadPII = true;
+      }
+    }
+
+    return { cleanText, hadPII };
   }
 
   /**
@@ -118,7 +167,7 @@ export class LearningService {
   }
 
   /**
-   * Collect high-quality feedback example into training buffer
+   * Collect explicit or implicit feedback turn into PII-scrubbed training buffer.
    */
   async recordTrainingExample(
     userId: string,
@@ -126,45 +175,162 @@ export class LearningService {
     assistantResponse: string,
     feedbackRating: 'up' | 'down',
     correction?: string,
-    personalityMode: PersonalityMode = 'balanced'
+    personalityMode: PersonalityMode = 'balanced',
+    usedPrivateContext: boolean = false,
+    options?: {
+      sourceMessageId?: string;
+      signals?: MessageSignals;
+      rejectedAttempt?: string;
+    }
   ): Promise<TrainingExample | null> {
-    const consentCheck = await this.canIngestForTraining(userId);
+    return this.upsertTrainingTurn({
+      userId,
+      userQuery,
+      assistantResponse,
+      thumbs: feedbackRating,
+      correction,
+      personalityMode,
+      usedPrivateContext,
+      sourceMessageId: options?.sourceMessageId,
+      signals: options?.signals,
+      rejectedAttempt: options?.rejectedAttempt
+    });
+  }
+
+  /**
+   * Synchronize implicit behavioral signals (copy, stopEarly, nextTurn, stepApproved, regenerate DPO)
+   * into the consented training buffer without duplicating entries per message.
+   */
+  async syncBehavioralTurn(params: {
+    userId: string;
+    messageId: string;
+    userQuery: string;
+    assistantResponse: string;
+    personalityMode?: PersonalityMode;
+    usedPrivateContext?: boolean;
+    signals?: MessageSignals;
+    thumbs?: 'up' | 'down';
+    correction?: string;
+    rejectedAttempt?: string;
+  }): Promise<TrainingExample | null> {
+    return this.upsertTrainingTurn({
+      userId: params.userId,
+      sourceMessageId: params.messageId,
+      userQuery: params.userQuery,
+      assistantResponse: params.assistantResponse,
+      personalityMode: params.personalityMode || 'balanced',
+      usedPrivateContext: Boolean(params.usedPrivateContext),
+      signals: params.signals,
+      thumbs: params.thumbs,
+      correction: params.correction,
+      rejectedAttempt: params.rejectedAttempt
+    });
+  }
+
+  private async upsertTrainingTurn(params: {
+    userId: string;
+    userQuery: string;
+    assistantResponse: string;
+    personalityMode: PersonalityMode;
+    usedPrivateContext: boolean;
+    sourceMessageId?: string;
+    signals?: MessageSignals;
+    thumbs?: 'up' | 'down';
+    correction?: string;
+    rejectedAttempt?: string;
+  }): Promise<TrainingExample | null> {
+    // Guardrail 1: Never ingest turns grounded in private memory or personal RAG passages
+    if (params.usedPrivateContext) {
+      return null;
+    }
+
+    const consentCheck = await this.canIngestForTraining(params.userId);
     if (!consentCheck.allowed || !consentCheck.userProfile) {
       return null; // Silently discard per privacy rules
     }
 
-    const hasCorrection = Boolean(correction && correction.trim().length >= 10);
-    const targetResponse = hasCorrection ? correction!.trim() : assistantResponse;
+    const hasCorrection = Boolean(params.correction && params.correction.trim().length >= 10);
+    const targetResponse = hasCorrection ? params.correction!.trim() : params.assistantResponse;
     if (!targetResponse || targetResponse.trim().length < 10) {
       return null; // Skip low-information responses
     }
 
-    const scrubbedQuery = this.scrubPII(userQuery);
-    const scrubbedResp = this.scrubPII(targetResponse);
-    const scrubbedRejected = hasCorrection ? this.scrubPII(assistantResponse) : null;
+    const scrubbedQuery = this.scrubProfilePII(params.userQuery, consentCheck.userProfile);
+    const scrubbedResp = this.scrubProfilePII(targetResponse, consentCheck.userProfile);
+
+    // Explicit correction takes precedence over regenerated-away attempt for DPO rejected sample
+    const rawRejected = hasCorrection ? params.assistantResponse : params.rejectedAttempt;
+    const scrubbedRejected = rawRejected ? this.scrubProfilePII(rawRejected, consentCheck.userProfile) : null;
+
+    const qualityScore = scoreFromMessageSignals(params.signals, params.thumbs, hasCorrection);
+    const isDpoPair = Boolean(scrubbedRejected && qualityScore >= QUALITY_EXPORT_THRESHOLD);
 
     const example: TrainingExample = {
       id: `ex_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      sourceUserId: userId,
-      personalityMode,
-      systemPrompt: getSystemPromptForMode(personalityMode),
+      sourceUserId: params.userId,
+      ...(params.sourceMessageId ? { sourceMessageId: params.sourceMessageId } : {}),
+      personalityMode: params.personalityMode,
+      systemPrompt: getSystemPromptForMode(params.personalityMode),
       consentTimestamp: consentCheck.userProfile.learningConsent.consentTimestamp || new Date().toISOString(),
       policyVersion: consentCheck.userProfile.learningConsent.policyVersion,
-      feedbackType: hasCorrection ? 'dpo' : 'sft',
+      feedbackType: isDpoPair ? 'dpo' : 'sft',
       messages: [
         { role: 'user', content: scrubbedQuery.cleanText },
         { role: 'assistant', content: scrubbedResp.cleanText }
       ],
       ...(scrubbedRejected ? { rejectedResponse: scrubbedRejected.cleanText } : {}),
-      qualityScore: feedbackRating === 'up' ? 1.0 : (hasCorrection ? 0.92 : 0.4),
+      ...(params.signals ? { signals: { ...params.signals, qualityScore } } : {}),
+      qualityScore,
       piiScrubbed: Boolean(scrubbedQuery.hadPII || scrubbedResp.hadPII || scrubbedRejected?.hadPII),
       collectedAt: new Date().toISOString()
     };
 
-    const bufferFile = path.join(this.datasetsDir, 'approved_examples_buffer.jsonl');
-    fs.appendFileSync(bufferFile, JSON.stringify(example) + '\n', { encoding: 'utf8', mode: 0o600 });
+    return this.upsertBufferExample(example);
+  }
 
-    return example;
+  private upsertBufferExample(example: TrainingExample): TrainingExample {
+    const bufferFile = path.join(this.datasetsDir, 'approved_examples_buffer.jsonl');
+
+    if (!example.sourceMessageId || !fs.existsSync(bufferFile)) {
+      fs.appendFileSync(bufferFile, JSON.stringify(example) + '\n', { encoding: 'utf8', mode: 0o600 });
+      return example;
+    }
+
+    const lines = fs.readFileSync(bufferFile, 'utf8').split('\n').filter(Boolean);
+    let updated = false;
+    let finalRecord = example;
+    const rewritten: string[] = [];
+
+    for (const line of lines) {
+      try {
+        const parsed = JSON.parse(line) as TrainingExample;
+        if (parsed.sourceMessageId === example.sourceMessageId) {
+          finalRecord = {
+            ...example,
+            id: parsed.id,
+            collectedAt: parsed.collectedAt,
+            rejectedResponse: example.rejectedResponse || parsed.rejectedResponse,
+            feedbackType: (example.rejectedResponse || parsed.rejectedResponse) && example.qualityScore >= QUALITY_EXPORT_THRESHOLD
+              ? 'dpo'
+              : 'sft'
+          };
+          rewritten.push(JSON.stringify(finalRecord));
+          updated = true;
+          continue;
+        }
+        rewritten.push(line);
+      } catch {
+        // drop malformed line
+      }
+    }
+
+    if (!updated) {
+      fs.appendFileSync(bufferFile, JSON.stringify(example) + '\n', { encoding: 'utf8', mode: 0o600 });
+      return example;
+    }
+
+    writeTextAtomic(bufferFile, rewritten.join('\n') + '\n');
+    return finalRecord;
   }
 
   /**
@@ -271,8 +437,8 @@ export class LearningService {
     const replaySlice = goldenExemplars.slice(0, minReplayCount);
     examples.push(...replaySlice);
 
-    // Filter quality >= 0.7
-    const highQuality = examples.filter(e => e.qualityScore >= 0.7);
+    // Filter quality >= 0.75 (drops neutral 0.50 untouched turns & low-score negatives)
+    const highQuality = examples.filter(e => e.qualityScore >= QUALITY_EXPORT_THRESHOLD);
     const dpoPairs = highQuality
       .filter(e => e.rejectedResponse && e.messages.length >= 2)
       .map(e => ({

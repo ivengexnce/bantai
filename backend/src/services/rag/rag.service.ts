@@ -4,8 +4,6 @@ import path from 'path';
 import { config } from '../../config/env';
 import { writeTextAtomic } from '../../utils/atomic_fs';
 
-export const SHARED_SKILL_PARTITION = '__bantai_collective_skills__';
-
 interface VectorChunk {
   id: string;
   userId: string;
@@ -270,41 +268,6 @@ export class RagService {
       this.persistVectors();
     }
     return removed;
-  }
-
-  /**
-   * Index or update a sanitized collective skill entry inside the isolated system skill partition.
-   */
-  public upsertSystemSkillChunk(skillId: string, canonicalText: string, title = 'collective_skill'): void {
-    const chunkId = `skill_${skillId}`;
-    this.chunks = this.chunks.filter(c => !(c.userId === SHARED_SKILL_PARTITION && c.id === chunkId));
-    this.chunks.push({
-      id: chunkId,
-      userId: SHARED_SKILL_PARTITION,
-      documentId: skillId,
-      filename: title,
-      text: canonicalText,
-      embedding: this.computeEmbedding(canonicalText),
-      tokens: this.tokenize(canonicalText),
-      crossScriptTokens: this.tokenizeCrossScript(canonicalText)
-    });
-    this.persistVectors();
-  }
-
-  public purgeSystemSkillChunk(skillId: string): number {
-    const chunkId = `skill_${skillId}`;
-    const before = this.chunks.length;
-    this.chunks = this.chunks.filter(c => !(c.userId === SHARED_SKILL_PARTITION && c.id === chunkId));
-    const removed = before - this.chunks.length;
-    if (removed > 0) this.persistVectors();
-    return removed;
-  }
-
-  /**
-   * Searches only the isolated collective-skill partition (never any real user's private documents).
-   */
-  public async searchCollectiveSkills(query: string, topK = 2) {
-    return this.searchRelevant(SHARED_SKILL_PARTITION, query, topK);
   }
 
   /**

@@ -1,13 +1,11 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { motion } from 'framer-motion';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../lib/api';
 import { resolveModel } from '../../lib/models';
 import { FormattedContent } from '../../lib/markdownStream';
 import { useInlineAutoCursor } from '../auto/AutoTypingCursor';
-import { AutoPanoramaStage, AutoPhaseId } from '../auto/AutoPanoramaStage';
 import { AutoEmblem } from '../auto/AutoEmblem';
 import { FirestoreMessage, ToolCallExecution } from '@bantai/shared';
 import {
@@ -65,7 +63,7 @@ export function ChatView() {
   const [streamStatus, setStreamStatus] = useState<'idle' | 'streaming' | 'settling'>('idle');
   const [displayedStreamText, setDisplayedStreamText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
-  const [ttsEnabled, setTtsEnabled] = useState(true);
+  const [ttsEnabled, setTtsEnabled] = useState(false);
   const [attachedFile, setAttachedFile] = useState<{ name: string; content: string } | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
   const [fallbackActive, setFallbackActive] = useState(false);
@@ -77,7 +75,6 @@ export function ChatView() {
   const [correctionDraft, setCorrectionDraft] = useState('');
   const [savingCorrection, setSavingCorrection] = useState(false);
   const [correctionSavedId, setCorrectionSavedId] = useState<string | null>(null);
-  const [previewPhase, setPreviewPhase] = useState<AutoPhaseId>('stream');
   const [userScrolledAway, setUserScrolledAway] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -97,6 +94,8 @@ export function ChatView() {
   const displayedCountRef = useRef(0);
   const settledTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeRunIdRef = useRef(0);
+  const stoppedEarlyRef = useRef(false);
+  const signaledCopiedRef = useRef<Set<string>>(new Set());
   const pendingCommitRef = useRef<{
     convId: string;
     collectedCalls: ToolCallExecution[];
@@ -130,7 +129,6 @@ export function ChatView() {
       .then(res => {
         if (res?.aiEngine && !res.aiEngine.isAlive) {
           setFallbackActive(true);
-          setPreviewPhase('offline');
         }
       })
       .catch(() => {});
@@ -208,6 +206,8 @@ export function ChatView() {
     const finalizeSettledMessage = async () => {
       const pending = pendingCommitRef.current;
       const finalText = sseTargetTextRef.current;
+      const wasStoppedEarly = stoppedEarlyRef.current;
+      stoppedEarlyRef.current = false;
       pendingCommitRef.current = null;
 
       if (pending) {
@@ -215,6 +215,9 @@ export function ChatView() {
         if (synced && synced.length > 0 && synced.some(m => m.role === 'assistant' && m.content.trim().length > 0)) {
           // If user stopped early, prefer exact truncated visible response if synced backend missed it or kept longer stale turn
           const lastSynced = synced[synced.length - 1];
+          if (wasStoppedEarly && lastSynced?.role === 'assistant' && !lastSynced.id.startsWith('assistant-')) {
+            api.sendSignal(lastSynced.id, 'stop_early').catch(() => {});
+          }
           if (finalText && lastSynced?.role === 'assistant' && finalText.length < lastSynced.content.length) {
             setMessages(prev => [
               ...prev,
@@ -313,6 +316,7 @@ export function ChatView() {
 
   const stopStreamEarly = useCallback(() => {
     if (streamStatus !== 'streaming') return;
+    stoppedEarlyRef.current = true;
     abortControllerRef.current?.abort();
     // Preserve exact partial characters already typed on screen
     const visiblePartial = sseTargetTextRef.current.slice(0, displayedCountRef.current);
@@ -403,11 +407,12 @@ export function ChatView() {
     }
   };
 
-  const handleSend = async (customPrompt?: string) => {
+  const handleSend = async (customPrompt?: string, regenerateOfMessageId?: string) => {
     const promptText = customPrompt ?? input.trim();
     if ((!promptText && !attachedFile) || isBusyStreaming) return;
 
     setChatError(null);
+    stoppedEarlyRef.current = false;
     let finalContent = promptText;
     if (attachedFile && !customPrompt) {
       finalContent += `\n\n[Attached File: ${attachedFile.name}]\n\`\`\`\n${attachedFile.content}\n\`\`\``;
@@ -484,7 +489,8 @@ export function ChatView() {
             sseTargetTextRef.current += `\n[Error: ${chunk.error}]`;
           }
         },
-        controller.signal
+        controller.signal,
+        regenerateOfMessageId
       );
       sseCompletedRef.current = true;
     } catch (err) {
@@ -500,8 +506,9 @@ export function ChatView() {
   const handleRegenerate = async () => {
     if (isBusyStreaming || messages.length === 0) return;
     const lastUser = [...messages].reverse().find(m => m.role === 'user');
+    const lastAssistant = [...messages].reverse().find(m => m.role === 'assistant' && !m.id.startsWith('assistant-'));
     if (lastUser) {
-      await handleSend(lastUser.content);
+      await handleSend(lastUser.content, lastAssistant?.id);
     }
   };
 
@@ -723,17 +730,6 @@ export function ChatView() {
                 </p>
               </div>
 
-              {/* Marine Drive Kaali-Peeli Panorama Showcase */}
-              <div className="w-full max-w-2xl text-left">
-                <AutoPanoramaStage
-                  phase={previewPhase}
-                  onPhaseChange={setPreviewPhase}
-                  interactive
-                  compact
-                  headline={`Ready with ${currentModel.shortName} · ${currentModel.consumerLabel}`}
-                />
-              </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-2xl">
                 {SUGGESTION_CHIPS.map((chip, idx) => (
                   <button
@@ -756,11 +752,8 @@ export function ChatView() {
                 const isLastAssistant = !isUser && idx === lastAssistantIdx;
 
                 return (
-                  <motion.div
+                  <div
                     key={msg.id}
-                    initial={reducedMotion ? false : { opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.16, ease: 'easeOut' }}
                     className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
                   >
                     {isUser ? (
@@ -871,6 +864,14 @@ export function ChatView() {
                               navigator.clipboard.writeText(msg.content).catch(() => {});
                               setCopiedId(msg.id);
                               setTimeout(() => setCopiedId(null), 1500);
+                              if (
+                                !msg.id.startsWith('temp-') &&
+                                !msg.id.startsWith('assistant-') &&
+                                !signaledCopiedRef.current.has(msg.id)
+                              ) {
+                                signaledCopiedRef.current.add(msg.id);
+                                api.sendSignal(msg.id, 'copied').catch(() => {});
+                              }
                             }}
                             aria-label="Copy response"
                             className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[#f4f1ea]/6 hover:text-[#f4f1ea] text-[11px] font-mono transition-colors"
@@ -937,7 +938,7 @@ export function ChatView() {
                         )}
                       </div>
                     )}
-                  </motion.div>
+                  </div>
                 );
               })}
 

@@ -8,6 +8,7 @@ import { ragService } from '../services/rag/rag.service';
 import { extractTextFromPdfBase64, PdfExtractionError } from '../services/rag/pdf_extractor';
 import { agentPlannerService } from '../services/agent/planner.service';
 import { actionAuditService } from '../services/agent/audit.service';
+import { syncTurnToLearningBuffer } from './chat.controller';
 import { sendInternalError, sendResourceError } from '../utils/security';
 import {
   CreateTaskSchema,
@@ -396,6 +397,17 @@ export class AssistantController {
         parsed.data.modifiedParameters,
         parsed.data.totpCode
       );
+      if (parsed.data.approved && plan.conversationId) {
+        firebaseFirestoreService
+          .findAssistantMessageByPlanStep(req.user!.userId, plan.conversationId, plan.planId, parsed.data.stepIndex)
+          .then(async msg => {
+            if (msg) {
+              await firebaseFirestoreService.updateMessageSignals(req.user!.userId, msg.id, { agentStepApproved: true });
+              await syncTurnToLearningBuffer(req.user!.userId, msg.id);
+            }
+          })
+          .catch(() => {});
+      }
       return res.json({ success: true, data: plan });
     } catch (err) {
       return sendResourceError(res, 'AssistantController.approveAgentStep', err);

@@ -1,10 +1,8 @@
 import express from 'express';
 import request from 'supertest';
 import { app } from '../backend/src/index';
-import { collectiveSkillService } from '../backend/src/services/learning/collective_skill.service';
 import { personalMemoryService } from '../backend/src/services/memory/memory.service';
 import { firebaseFirestoreService } from '../backend/src/services/database/firebase.service';
-import { ragService } from '../backend/src/services/rag/rag.service';
 import { chatConcurrencyGuard, chatRateLimiter } from '../backend/src/middleware/rate-limit.middleware';
 import { toolRegistryService } from '../backend/src/services/agent/tool_registry.service';
 import { TOOL_NAMES } from '@bantai/shared';
@@ -26,67 +24,31 @@ async function signup(prefix: string) {
   };
 }
 
-describe('Collective Skill Pool, Progressive Memory Hydration & Redis/User Rate Limiting', () => {
-  const createdSkillIds: string[] = [];
+describe('MongoDB UID PII Encryption, Progressive Memory Hydration & Rate Limiting', () => {
+  test('Stores encrypted phone/address and sex per MongoDB UID and keys Firebase conversations by UID', async () => {
+    const user = await signup('uid_pii');
 
-  afterAll(() => {
-    for (const id of createdSkillIds) {
-      ragService.purgeSystemSkillChunk(id);
-    }
-  });
+    const updateRes = await request(app)
+      .patch('/api/auth/profile')
+      .set('Authorization', `Bearer ${user.token}`)
+      .send({
+        phone: '+91 9876543210',
+        sex: 'male',
+        address: 'Marine Drive, Mumbai 400020'
+      });
 
-  test('User 4 best anonymized answer helps User 1 without leaking User 4 identity or private data', async () => {
-    const user4 = await signup('u4_expert');
-    const user1 = await signup('u1_learner');
+    expect(updateRes.status).toBe(200);
+    expect(updateRes.body.data.userId).toBe(user.userId);
+    expect(updateRes.body.data.phone).toBe('+91 9876543210');
+    expect(updateRes.body.data.sex).toBe('male');
+    expect(updateRes.body.data.address).toBe('Marine Drive, Mumbai 400020');
 
-    await request(app)
-      .patch('/api/auth/consent')
-      .set('Authorization', `Bearer ${user4.token}`)
-      .send({ crossUserTrainingOptIn: true });
-
-    // Private context answers must NEVER enter the shared collective skill pool
-    const blockedPrivate = await collectiveSkillService.publishFromFeedback({
-      userId: user4.userId,
-      userQuery: 'Summarize my secret lease document',
-      assistantResponse: 'Rent is 25000 INR per month.',
-      rating: 'up',
-      usedPrivateContext: true
-    });
-    expect(blockedPrivate).toBeNull();
-
-    // Generalized technical correction from opted-in User 4 is scrubbed & published cleanly
-    const published = await collectiveSkillService.publishFromFeedback({
-      userId: user4.userId,
-      userQuery: 'How to implement fixed window rate limiting in Redis without resetting TTL?',
-      assistantResponse: 'Just run EXPIRE on every call.',
-      rating: 'down',
-      correction:
-        'Use INCR + TTL in a Redis pipeline and call EXPIRE only when TTL < 0 so active windows never reset; contact ops@user4private.org or sk-secret1234567890abcdef1234.',
-      usedPrivateContext: false
-    });
-
-    expect(published).not.toBeNull();
-    if (published) createdSkillIds.push(published.id);
-
-    expect(published?.guidance).toContain('[REDACTED_EMAIL]');
-    expect(published?.guidance).toContain('[REDACTED_TOKEN]');
-    expect(published?.guidance).not.toContain('ops@user4private.org');
-    expect(published?.guidance).not.toContain(user4.userId);
-
-    // User 1 queries the same topic and receives the generalized guidance cleanly
-    const guidanceForUser1 = await collectiveSkillService.findRelevantGuidance(
-      'How to implement fixed window rate limiting in Redis without resetting TTL?'
-    );
-    expect(guidanceForUser1).toContain('INCR + TTL');
-    expect(guidanceForUser1).not.toContain(user4.userId);
-    expect(guidanceForUser1).not.toContain('ops@user4private.org');
-
-    // User 1 chat stream works cleanly without exposing User 4 metadata
     const convRes = await request(app)
       .post('/api/chat/conversations')
-      .set('Authorization', `Bearer ${user1.token}`)
-      .send({ title: 'Redis Rate Limiter', personalityMode: 'developer', modelId: 'chhotu' });
+      .set('Authorization', `Bearer ${user.token}`)
+      .send({ title: 'UID Partition Check', personalityMode: 'developer', modelId: 'lite' });
     expect(convRes.status).toBe(201);
+    expect(convRes.body.data.userId).toBe(user.userId);
   });
 
   test('PersonalMemoryService deprecates superseded memories and bounds prompt hydration budget', async () => {

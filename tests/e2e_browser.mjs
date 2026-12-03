@@ -318,12 +318,36 @@ async function run() {
     if (xssFlag !== undefined) throw new Error(`XSS executed! window.__xssPwn=${xssFlag}`);
     console.log('[PASS] Chat SSE + History + Feedback rendered cleanly; XSS payload escaped safely');
 
-    // 4. Test Live AgenticView workflow with Approval Gate
-    await cdp.evalJs(`document.querySelector('button[aria-label="Multi-Agent Runner"]').click()`);
+    // 4. Test Workspace View: Notes & Docs + Tasks & Actions
+    await cdp.evalJs(`document.querySelector('button[aria-label="Workspace"]').click()`);
+    await waitForSelectorText(cdp, "document.body.innerText.includes('Memory & Knowledge Docs')", 'Workspace Notes loaded');
+    await cdp.evalJs(`(() => {
+      const addBtn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Add Memory'));
+      addBtn.click();
+    })()`);
+    await waitForSelectorText(cdp, "document.querySelector('form textarea') !== null", 'Memory drawer textarea');
+    await cdp.evalJs(`(() => {
+      const ta = document.querySelector('form textarea');
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+      setter.call(ta, 'Security rule: enforce strict opt-in learning consent');
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      setTimeout(() => document.querySelector('form button[type="submit"]').click(), 50);
+    })()`);
     await waitForSelectorText(
       cdp,
-      "document.body.innerText.includes('Autonomous Agent Planner') && document.getElementById('agent-goal-input') !== null",
-      'AgenticView loaded'
+      "document.body.innerText.includes('enforce strict opt-in learning consent')",
+      'Memory persisted and displayed'
+    );
+    console.log('[PASS] Workspace Memory creation verified against live backend');
+
+    await cdp.evalJs(`(() => {
+      const tab = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Tasks & Actions'));
+      tab.click();
+    })()`);
+    await waitForSelectorText(
+      cdp,
+      "document.getElementById('agent-goal-input') !== null",
+      'Workspace Actions tab loaded'
     );
     await cdp.evalJs(`(() => {
       const inp = document.getElementById('agent-goal-input');
@@ -346,40 +370,9 @@ async function run() {
       "document.body.innerText.toUpperCase().includes('COMPLETED') && !document.body.innerText.includes('Authorization Gate Required')",
       'Agentic approved step completed'
     );
-    console.log('[PASS] AgenticView live backend plan + human-in-the-loop approval verified');
+    console.log('[PASS] Workspace Agentic live backend plan + human-in-the-loop approval verified');
 
-    // 5. Test Memory Store creation via UI
-    await cdp.evalJs(`document.querySelector('button[aria-label="Memory Store"]').click()`);
-    await waitForSelectorText(cdp, "document.body.innerText.includes('Sovereign Memory Store')", 'MemoryView loaded');
-    await cdp.evalJs(`(() => {
-      const addBtn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Add Memory'));
-      addBtn.click();
-    })()`);
-    await waitForSelectorText(cdp, "document.querySelector('form textarea') !== null", 'Memory drawer textarea');
-    await cdp.evalJs(`(() => {
-      const ta = document.querySelector('form textarea');
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
-      setter.call(ta, 'Security rule: enforce strict opt-in learning consent');
-      ta.dispatchEvent(new Event('input', { bubbles: true }));
-      setTimeout(() => document.querySelector('form button[type="submit"]').click(), 50);
-    })()`);
-    await waitForSelectorText(
-      cdp,
-      "document.body.innerText.includes('enforce strict opt-in learning consent')",
-      'Memory persisted and displayed'
-    );
-    console.log('[PASS] MemoryView creation verified against live backend');
-
-    // 6. Test FineTuneView live telemetry dashboard
-    await cdp.evalJs(`document.querySelector('button[aria-label="Fine-Tune LoRA"]').click()`);
-    await waitForSelectorText(
-      cdp,
-      "document.body.innerText.includes('Model Telemetry') && document.body.innerText.toLowerCase().includes('supported local inference models')",
-      'FineTuneView telemetry loaded'
-    );
-    console.log('[PASS] FineTuneView live telemetry & model registry verified');
-
-    // 7. Test Settings MFA setup + opt-in default false + save persistence
+    // 5. Test Settings MFA setup + opt-in default false + UID/Profile persistence
     await cdp.evalJs(`document.querySelector('button[aria-label="System Settings"]').click()`);
     await waitForSelectorText(
       cdp,

@@ -2,20 +2,16 @@ import {
   SafeUserProfile,
   FirestoreConversation,
   FirestoreMessage,
-  FirestoreTask,
-  FirestoreReminder,
   FirestoreMemory,
   FirestoreKnowledgeDoc,
   PersonalityMode,
   ChatStreamChunk,
-  AIModelDescriptor,
   AgentExecutionPlan,
   ActionAuditEntry,
-  LearningGovernanceSummary
+  UserSex
 } from '@bantai/shared';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
-
 const MUTATION_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
 function readCookie(name: string): string | null {
@@ -65,7 +61,6 @@ class ApiClient {
     return data.data;
   }
 
-  // System Health
   async getHealth(): Promise<{
     status: string;
     aiEngine: { provider: string; isAlive: boolean; availableModels: string[]; error?: string };
@@ -74,8 +69,15 @@ class ApiClient {
     return await res.json();
   }
 
-  // Auth & MFA (session stored strictly in HttpOnly cookie, never localStorage)
-  async signup(payload: { email: string; password: string; name: string; username: string }) {
+  async signup(payload: {
+    email: string;
+    password: string;
+    name: string;
+    username: string;
+    phone?: string;
+    sex?: UserSex;
+    address?: string;
+  }) {
     return await this.request<{ user: SafeUserProfile }>('/auth/signup', {
       method: 'POST',
       body: JSON.stringify(payload)
@@ -90,6 +92,17 @@ class ApiClient {
     }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload)
+    });
+  }
+
+  async googleAuth(idToken: string) {
+    return await this.request<{
+      user?: SafeUserProfile;
+      mfaRequired?: boolean;
+      mfaChallengeToken?: string;
+    }>('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ idToken })
     });
   }
 
@@ -135,23 +148,14 @@ class ApiClient {
     });
   }
 
-  async googleAuth(idToken: string) {
-    return await this.request<{ user: SafeUserProfile }>('/auth/google', {
-      method: 'POST',
-      body: JSON.stringify({ idToken })
-    });
-  }
-
   async getSession(): Promise<{
     authenticated: boolean;
     user: SafeUserProfile | null;
     localWorkstationAvailable?: boolean;
+    googleOAuthEnabled?: boolean;
+    googleClientId?: string | null;
   }> {
-    return await this.request<{
-      authenticated: boolean;
-      user: SafeUserProfile | null;
-      localWorkstationAvailable?: boolean;
-    }>('/auth/session');
+    return await this.request('/auth/session');
   }
 
   async startWorkstationSession(): Promise<{ user: SafeUserProfile }> {
@@ -159,10 +163,6 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify({})
     });
-  }
-
-  async getMe(): Promise<SafeUserProfile> {
-    return await this.request<SafeUserProfile>('/auth/me');
   }
 
   async changePassword(currentPassword: string, newPassword: string): Promise<void> {
@@ -185,6 +185,18 @@ class ApiClient {
     }
   }
 
+  async updateProfile(profile: {
+    name?: string;
+    phone?: string;
+    sex?: UserSex;
+    address?: string;
+  }): Promise<SafeUserProfile> {
+    return await this.request<SafeUserProfile>('/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(profile)
+    });
+  }
+
   async updatePreferences(prefs: Partial<SafeUserProfile['preferences']>): Promise<SafeUserProfile> {
     return await this.request<SafeUserProfile>('/auth/preferences', {
       method: 'PATCH',
@@ -199,7 +211,6 @@ class ApiClient {
     });
   }
 
-  // Conversations & Messages
   async getConversations(): Promise<FirestoreConversation[]> {
     return await this.request<FirestoreConversation[]>('/chat/conversations');
   }
@@ -207,7 +218,7 @@ class ApiClient {
   async createConversation(
     title?: string,
     personalityMode: PersonalityMode = 'balanced',
-    modelId: string = 'bhai'
+    modelId: string = 'pro'
   ): Promise<FirestoreConversation> {
     return await this.request<FirestoreConversation>('/chat/conversations', {
       method: 'POST',
@@ -243,23 +254,39 @@ class ApiClient {
     return true;
   }
 
-  /**
-   * Stream chat with Server-Sent Events
-   */
+  async sendSignal(messageId: string, signal: 'copied' | 'stop_early'): Promise<boolean> {
+    const res = await fetch(`${API_BASE}/chat/signals`, {
+      method: 'POST',
+      headers: this.buildHeaders('POST'),
+      credentials: 'include',
+      body: JSON.stringify({ messageId, signal })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) return false;
+    return true;
+  }
+
   async streamMessage(
     conversationId: string,
     content: string,
     personalityMode: PersonalityMode,
     modelId: string,
     onChunk: (chunk: ChatStreamChunk) => void,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    regenerateOfMessageId?: string
   ): Promise<void> {
     const res = await fetch(`${API_BASE}/chat/stream`, {
       method: 'POST',
       headers: this.buildHeaders('POST'),
       credentials: 'include',
       signal,
-      body: JSON.stringify({ conversationId, content, personalityMode, modelId })
+      body: JSON.stringify({
+        conversationId,
+        content,
+        personalityMode,
+        modelId,
+        ...(regenerateOfMessageId ? { regenerateOfMessageId } : {})
+      })
     });
 
     if (res.status === 401 && typeof window !== 'undefined') {
@@ -295,56 +322,6 @@ class ApiClient {
     }
   }
 
-  // Tasks
-  async getTasks(): Promise<FirestoreTask[]> {
-    return await this.request<FirestoreTask[]>('/assistant/tasks');
-  }
-
-  async createTask(task: Partial<FirestoreTask>): Promise<FirestoreTask> {
-    return await this.request<FirestoreTask>('/assistant/tasks', {
-      method: 'POST',
-      body: JSON.stringify(task)
-    });
-  }
-
-  async updateTask(id: string, updates: Partial<FirestoreTask>): Promise<FirestoreTask> {
-    return await this.request<FirestoreTask>(`/assistant/tasks/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(updates)
-    });
-  }
-
-  async deleteTask(id: string): Promise<boolean> {
-    await fetch(`${API_BASE}/assistant/tasks/${id}`, {
-      method: 'DELETE',
-      headers: this.buildHeaders('DELETE'),
-      credentials: 'include'
-    });
-    return true;
-  }
-
-  // Reminders
-  async getReminders(): Promise<FirestoreReminder[]> {
-    return await this.request<FirestoreReminder[]>('/assistant/reminders');
-  }
-
-  async createReminder(reminder: { title: string; scheduledTime: string; timezone?: string }): Promise<FirestoreReminder> {
-    return await this.request<FirestoreReminder>('/assistant/reminders', {
-      method: 'POST',
-      body: JSON.stringify(reminder)
-    });
-  }
-
-  async deleteReminder(id: string): Promise<boolean> {
-    await fetch(`${API_BASE}/assistant/reminders/${id}`, {
-      method: 'DELETE',
-      headers: this.buildHeaders('DELETE'),
-      credentials: 'include'
-    });
-    return true;
-  }
-
-  // Personal Memory
   async getMemories(): Promise<FirestoreMemory[]> {
     return await this.request<FirestoreMemory[]>('/assistant/memory');
   }
@@ -377,12 +354,6 @@ class ApiClient {
     return true;
   }
 
-  async clearAllMemories(): Promise<boolean> {
-    await this.request('/assistant/memory-clear-all', { method: 'DELETE' });
-    return true;
-  }
-
-  // Knowledge Base
   async getKnowledgeDocs(): Promise<FirestoreKnowledgeDoc[]> {
     return await this.request<FirestoreKnowledgeDoc[]>('/assistant/knowledge/docs');
   }
@@ -412,19 +383,6 @@ class ApiClient {
     });
   }
 
-  // Calendar
-  async getCalendarEvents(): Promise<any[]> {
-    return await this.request<any[]>('/assistant/calendar');
-  }
-
-  async createCalendarEvent(event: { title: string; startTime: string; endTime: string; description?: string; location?: string }): Promise<any> {
-    return await this.request<any>('/assistant/calendar', {
-      method: 'POST',
-      body: JSON.stringify(event)
-    });
-  }
-
-  // Agentic Engine
   async listAgentPlans(): Promise<AgentExecutionPlan[]> {
     return await this.request<AgentExecutionPlan[]>('/assistant/agent/plans');
   }
@@ -466,68 +424,10 @@ class ApiClient {
     return await this.request<ActionAuditEntry[]>('/assistant/agent/audit');
   }
 
-  // Models, Governance & Runtime Pairing
-  async getLearningStatus(): Promise<{
-    crossUserTrainingOptIn: boolean;
-    personalMemoryEnabled: boolean;
-    consentTimestamp: string | null;
-    policyVersion: string;
-    inferenceBackend: { provider: string; isAlive: boolean; availableModels: string[] };
-  }> {
-    return await this.request('/learning/status');
-  }
-
-  async getLearningGovernance(): Promise<LearningGovernanceSummary> {
-    return await this.request<LearningGovernanceSummary>('/learning/governance');
-  }
-
   async getRuntimeGuide(): Promise<{
-    backend: { provider: string; isAlive: boolean; availableModels: string[] };
-    localWorkstationMode: boolean;
-    setupCommands: Record<string, string>;
     mobilePairingUrls: string[];
   }> {
     return await this.request('/learning/runtime-guide');
-  }
-
-  async promoteModel(version: string, force: boolean = false) {
-    return await this.request('/learning/promote', {
-      method: 'POST',
-      body: JSON.stringify({ version, force })
-    });
-  }
-
-  async rollbackModel(targetVersion?: string) {
-    return await this.request('/learning/rollback', {
-      method: 'POST',
-      body: JSON.stringify(targetVersion ? { targetVersion } : {})
-    });
-  }
-
-  async getVoiceQuota(): Promise<{
-    usedCharsToday: number;
-    limitCharsPerDay: number;
-    remainingCharsToday: number;
-    localTtsConfigured: boolean;
-    engine: string;
-    zeroKeyLocal: boolean;
-    freeLocalFallback: string;
-  }> {
-    return await this.request('/voice/quota');
-  }
-
-  async getModels(): Promise<{
-    supportedModels: AIModelDescriptor[];
-    backend: { provider: string; isAlive: boolean; availableModels: string[] };
-  }> {
-    return await this.request('/learning/models');
-  }
-
-  async exportDataset(): Promise<{ recordCount: number; message: string }> {
-    return await this.request('/learning/export-dataset', {
-      method: 'POST',
-      body: JSON.stringify({})
-    });
   }
 
   async wipeUserData(): Promise<boolean> {
@@ -541,49 +441,6 @@ class ApiClient {
       if (!r.ok || !d.success) throw new Error(d.error || 'Wipe failed');
     });
     return true;
-  }
-
-  // Local Zero-Key Voice Engine (OS Speech Synthesis + Neural Profiles)
-  async getLocalVoices(): Promise<{
-    voices: Array<{
-      voice_id: string;
-      name: string;
-      gender: 'male' | 'female';
-      locale: string;
-      accent: string;
-      description: string;
-      defaultRate: number;
-      engine: string;
-      available: boolean;
-    }>;
-    source: string;
-    zeroKeyLocal: boolean;
-    serverSynthesisAvailable: boolean;
-  }> {
-    return await this.request('/voice/voices');
-  }
-
-  async synthesizeLocalSpeech(
-    text: string,
-    voiceId?: string,
-    rate?: number,
-    gender?: 'male' | 'female'
-  ): Promise<string> {
-    const headers = this.buildHeaders('POST');
-    const res = await fetch(`${API_BASE}/voice/tts`, {
-      method: 'POST',
-      headers,
-      credentials: 'include',
-      body: JSON.stringify({ text, voiceId, rate, gender })
-    });
-
-    if (!res.ok) {
-      const errJson = await res.json().catch(() => ({}));
-      throw new Error(errJson.error || `Failed to synthesize local voice (${res.status})`);
-    }
-
-    const blob = await res.blob();
-    return URL.createObjectURL(blob);
   }
 }
 

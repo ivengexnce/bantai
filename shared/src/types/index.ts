@@ -6,6 +6,8 @@ export type UserRole = 'user' | 'admin' | 'moderator';
 
 export type AccountStatus = 'active' | 'suspended' | 'pending_verification' | 'deleted';
 
+export type UserSex = 'male' | 'female' | 'other' | 'prefer_not_to_say';
+
 // ==========================================
 // MONGODB SCHEMA TYPES (User Info ONLY)
 // Strictly forbidden to store conversation messages or chat history here.
@@ -35,6 +37,9 @@ export interface MongoUser {
   email: string;
   name: string;
   username: string;
+  phone?: string;
+  sex?: UserSex;
+  address?: string;
   passwordHash?: string; // Nullable if OAuth only (Argon2 / bcrypt)
   avatarUrl?: string;
   role: UserRole;
@@ -112,6 +117,19 @@ export interface MessageFeedback {
   submittedAt: string;
 }
 
+export interface MessageSignals {
+  copied?: boolean;
+  copiedAt?: string;
+  stopEarly?: boolean;
+  userContinuedNextTurn?: boolean;
+  nextTurnComplained?: boolean;
+  agentStepApproved?: boolean;
+  iterationCount?: number;
+  replacedByMessageId?: string;
+  qualityScore?: number;
+  updatedAt?: string;
+}
+
 export interface FirestoreMessage {
   id: string;
   conversationId: string;
@@ -123,6 +141,7 @@ export interface FirestoreMessage {
   toolCalls?: ToolCallExecution[];
   attachments?: Attachment[];
   feedback?: MessageFeedback;
+  signals?: MessageSignals;
   usedPrivateContext?: boolean;
   tokensPrompt?: number;
   tokensCompletion?: number;
@@ -321,7 +340,7 @@ export interface ActionAuditEntry {
 // SELF-HOSTED AI INFERENCE MODELS & GOVERNANCE
 // ==========================================
 
-export type InferenceBackend = 'ollama' | 'llamacpp' | 'vllm' | 'transformers' | 'local_engine';
+export type InferenceBackend = 'ollama' | 'local_engine';
 
 export interface ModelAdapterEntry {
   adapter_id: string;

@@ -68,8 +68,8 @@ export class LearningController {
           backend: backendStatus,
           localWorkstationMode: config.localWorkstationMode,
           setupCommands: {
-            pullBhai: 'ollama pull qwen2.5:7b && ollama create bantai-bhai -f models/ollama/Modelfile',
-            pullChhotu: 'ollama pull qwen2.5:3b && ollama create bantai-chhotu -f models/ollama/Modelfile.chhotu',
+            pullPro: 'ollama pull qwen2.5:7b && ollama create bantai-pro -f models/ollama/Modelfile',
+            pullLite: 'ollama pull qwen2.5:3b && ollama create bantai-lite -f models/ollama/Modelfile.lite',
             pullEmbeddings: 'ollama pull nomic-embed-text'
           },
           mobilePairingUrls: lanAddresses

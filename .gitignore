@@ -20,14 +20,28 @@ security/
 *firebase-adminsdk*.json
 google-services.json
 GoogleService-Info.plist
+# Security keys & mobile signing keystores
 *.pem
 *.key
 *.p12
+*.jks
+*.keystore
+*.mobileprovision
 
-# Runtime Private Data & Uploads
+# Runtime Private Data, Datasets, Databases & Uploads
 data/
 backend/data/
 uploads/
+learning_datasets/
+gold_filtered/
+approved_examples_buffer.jsonl
+rejected_audit.jsonl
+gold_sft.jsonl
+gold_dpo.jsonl
+gold_filter_report.json
+*.sqlite
+*.sqlite3
+*.db
 
 # Python Virtualenvs & Binary Model Weights
 .venv*
@@ -36,3 +50,7 @@ __pycache__/
 *.pyc
 *.safetensors
 *.gguf
+*.bin
+*.pt
+*.pth
+*.onnx

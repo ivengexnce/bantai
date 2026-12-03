@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
   SafeAreaView,
-  ActivityIndicator,
+  Animated,
   Alert
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -20,6 +20,36 @@ import {
 } from './src/services/api';
 
 type ActiveTab = 'chat' | 'tasks' | 'memory' | 'settings';
+
+function AutoRoadLoader({ label }: { label: string }) {
+  const driveAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(driveAnim, { toValue: 1, duration: 950, useNativeDriver: true }),
+        Animated.timing(driveAnim, { toValue: 0, duration: 950, useNativeDriver: true })
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [driveAnim]);
+
+  const translateX = driveAnim.interpolate({ inputRange: [0, 1], outputRange: [-44, 44] });
+
+  return (
+    <View style={styles.autoLoaderWrap}>
+      <Animated.View style={[styles.autoCab, { transform: [{ translateX }] }]}>
+        <View style={styles.autoCanopy} />
+        <View style={styles.autoBody}>
+          <View style={styles.autoHeadlamp} />
+        </View>
+      </Animated.View>
+      <View style={styles.autoRoad} />
+      <Text style={styles.loadingText}>{label}</Text>
+    </View>
+  );
+}
 
 export default function App() {
   const [token, setToken] = useState<string | null>(null);
@@ -42,12 +72,15 @@ export default function App() {
   const [messages, setMessages] = useState<MobileChatMessage[]>([]);
   const [inputMsg, setInputMsg] = useState('');
   const [sendingChat, setSendingChat] = useState(false);
-  const [selectedModel, setSelectedModel] = useState<'chhotu' | 'bhai'>('chhotu');
+  const [selectedModel, setSelectedModel] = useState<'lite' | 'pro'>('lite');
   const [personalityMode, setPersonalityMode] = useState<'balanced' | 'developer' | 'professional' | 'academic'>('balanced');
   const [runtimeBadge, setRuntimeBadge] = useState<string>('Checking Engine...');
   const [serverUrlInput, setServerUrlInput] = useState<string>(MobileApi.getServerUrl());
   const [offlineQueue, setOfflineQueue] = useState<string[]>([]);
   const [feedbackGiven, setFeedbackGiven] = useState<Record<string, 'up' | 'down'>>({});
+  const [phoneInput, setPhoneInput] = useState('');
+  const [sexInput, setSexInput] = useState<'male' | 'female' | 'other' | 'prefer_not_to_say'>('prefer_not_to_say');
+  const [addressInput, setAddressInput] = useState('');
 
   const [tasks, setTasks] = useState<MobileTask[]>([]);
   const [taskInput, setTaskInput] = useState('');
@@ -70,6 +103,9 @@ export default function App() {
     try {
       const profile = await MobileApi.getMe();
       setUser(profile);
+      setPhoneInput(profile.phone || '');
+      setSexInput(profile.sex || 'prefer_not_to_say');
+      setAddressInput(profile.address || '');
       if (profile.preferences?.defaultPersonalityMode) {
         const mode = profile.preferences.defaultPersonalityMode;
         if (mode === 'balanced' || mode === 'developer' || mode === 'professional' || mode === 'academic') {
@@ -349,8 +385,7 @@ export default function App() {
     return (
       <SafeAreaView style={styles.center}>
         <StatusBar style="light" />
-        <ActivityIndicator size="large" color="#6366f1" />
-        <Text style={styles.loadingText}>Initializing BANTAI Mobile...</Text>
+        <AutoRoadLoader label="Starting BANTAI Mobile..." />
       </SafeAreaView>
     );
   }
@@ -472,6 +507,20 @@ export default function App() {
     );
   }
 
+  const handleSaveMobileProfile = async () => {
+    try {
+      const updated = await MobileApi.updateProfile({
+        phone: phoneInput.trim(),
+        sex: sexInput,
+        address: addressInput.trim()
+      });
+      setUser(updated);
+      Alert.alert('Saved', 'Profile saved & encrypted in MongoDB.');
+    } catch (err) {
+      Alert.alert('Profile Error', (err as Error).message);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="light" />
@@ -531,6 +580,7 @@ export default function App() {
                   </View>
                 ))
               )}
+              {sendingChat && <AutoRoadLoader label="Cruising reply..." />}
             </ScrollView>
 
             <View style={styles.composer}>
@@ -590,6 +640,7 @@ export default function App() {
                   </View>
                 ))
               )}
+              {sendingChat && <AutoRoadLoader label="Cruising reply..." />}
             </ScrollView>
           </View>
         )}
@@ -658,23 +709,59 @@ export default function App() {
         {activeTab === 'settings' && (
           <ScrollView style={styles.settingsBox}>
             <Text style={styles.taskTitle}>Account: {user?.email}</Text>
-            <Text style={styles.headerSub}>Username: @{user?.username}</Text>
+            <Text style={styles.headerSub}>Username: @{user?.username} · UID: {user?.userId}</Text>
             <Text style={styles.headerSub}>
               MFA Status: {user?.mfaEnabled ? 'Enabled (Protected)' : 'Disabled'}
             </Text>
 
+            <Text style={[styles.memCategory, { marginTop: 16 }]}>ENCRYPTED PERSONAL INFO (MONGODB)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Phone (+91...)"
+              placeholderTextColor="#6c7388"
+              value={phoneInput}
+              onChangeText={setPhoneInput}
+              keyboardType="phone-pad"
+            />
+            <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+              {(['male', 'female', 'other'] as const).map(s => (
+                <TouchableOpacity
+                  key={s}
+                  onPress={() => setSexInput(s)}
+                  style={[
+                    styles.sendBtn,
+                    { flex: 1, paddingVertical: 8, backgroundColor: sexInput === s ? '#f0b232' : '#171925' }
+                  ]}
+                >
+                  <Text style={[styles.sendText, { color: sexInput === s ? '#0a0a0f' : '#f4f1ea' }]}>{s}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TextInput
+              style={styles.input}
+              placeholder="Address"
+              placeholderTextColor="#6c7388"
+              value={addressInput}
+              onChangeText={setAddressInput}
+            />
+            <TouchableOpacity style={styles.primaryBtn} onPress={handleSaveMobileProfile}>
+              <Text style={styles.primaryBtnText}>Save Personal Profile</Text>
+            </TouchableOpacity>
+
             <Text style={[styles.memCategory, { marginTop: 16 }]}>INFERENCE MODEL</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              {(['chhotu', 'bhai'] as const).map(mod => (
+              {(['lite', 'pro'] as const).map(mod => (
                 <TouchableOpacity
                   key={mod}
                   onPress={() => setSelectedModel(mod)}
                   style={[
                     styles.sendBtn,
-                    { flex: 1, paddingVertical: 10, backgroundColor: selectedModel === mod ? '#6366f1' : '#1e293b' }
+                    { flex: 1, paddingVertical: 10, backgroundColor: selectedModel === mod ? '#f0b232' : '#171925' }
                   ]}
                 >
-                  <Text style={styles.sendText}>{mod === 'chhotu' ? 'Chhotu (3B)' : 'Bhai (7B)'}</Text>
+                  <Text style={[styles.sendText, { color: selectedModel === mod ? '#0a0a0f' : '#f4f1ea' }]}>
+                    {mod === 'lite' ? 'Lite (3B)' : 'Pro (7B)'}
+                  </Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -687,10 +774,10 @@ export default function App() {
                   onPress={() => setPersonalityMode(mode)}
                   style={[
                     styles.sendBtn,
-                    { paddingVertical: 8, backgroundColor: personalityMode === mode ? '#6366f1' : '#1e293b' }
+                    { paddingVertical: 8, backgroundColor: personalityMode === mode ? '#f0b232' : '#171925' }
                   ]}
                 >
-                  <Text style={styles.sendText}>{mode}</Text>
+                  <Text style={[styles.sendText, { color: personalityMode === mode ? '#0a0a0f' : '#f4f1ea' }]}>{mode}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -731,27 +818,33 @@ export default function App() {
 
 const styles = StyleSheet.create({
   flexOne: { flex: 1 },
-  container: { flex: 1, backgroundColor: '#07070f' },
-  center: { flex: 1, backgroundColor: '#07070f', alignItems: 'center', justifyContent: 'center' },
-  loadingText: { color: '#94a3b8', marginTop: 12, fontSize: 13 },
-  authContainer: { flex: 1, backgroundColor: '#07070f', justifyContent: 'center', padding: 20 },
-  card: { backgroundColor: '#0f0f1a', borderRadius: 16, padding: 24, borderWidth: 1, borderColor: '#1e293b' },
-  logoTitle: { color: '#ffffff', fontSize: 26, fontWeight: '800', textAlign: 'center' },
-  logoSubtitle: { color: '#22d3ee', fontSize: 12, textAlign: 'center', marginBottom: 20 },
-  infoBanner: { color: '#cbd5e1', fontSize: 13, marginBottom: 12, textAlign: 'center' },
+  container: { flex: 1, backgroundColor: '#0a0a0f' },
+  center: { flex: 1, backgroundColor: '#0a0a0f', alignItems: 'center', justifyContent: 'center' },
+  loadingText: { color: '#a3a8b8', marginTop: 10, fontSize: 12 },
+  autoLoaderWrap: { alignItems: 'center', justifyContent: 'center', paddingVertical: 14 },
+  autoCab: { alignItems: 'center' },
+  autoCanopy: { width: 22, height: 8, backgroundColor: '#181a24', borderTopLeftRadius: 6, borderTopRightRadius: 6, borderWidth: 1, borderColor: '#f4f1ea55' },
+  autoBody: { width: 34, height: 11, backgroundColor: '#f0b232', borderRadius: 4, justifyContent: 'center', alignItems: 'flex-end', paddingRight: 2 },
+  autoHeadlamp: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#ffd166' },
+  autoRoad: { width: 140, height: 2, backgroundColor: '#f0b23255', marginTop: 3, borderRadius: 1 },
+  authContainer: { flex: 1, backgroundColor: '#0a0a0f', justifyContent: 'center', padding: 20 },
+  card: { backgroundColor: '#11121a', borderRadius: 16, padding: 24, borderWidth: 1, borderColor: '#f4f1ea18' },
+  logoTitle: { color: '#f4f1ea', fontSize: 26, fontWeight: '800', textAlign: 'center' },
+  logoSubtitle: { color: '#f0b232', fontSize: 12, textAlign: 'center', marginBottom: 20 },
+  infoBanner: { color: '#ebe7de', fontSize: 13, marginBottom: 12, textAlign: 'center' },
   input: {
-    backgroundColor: '#07070f',
-    color: '#ffffff',
+    backgroundColor: '#0a0a0f',
+    color: '#f4f1ea',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#f4f1ea22',
     borderRadius: 10,
     padding: 12,
     marginBottom: 12,
     fontSize: 14
   },
-  primaryBtn: { backgroundColor: '#6366f1', padding: 14, borderRadius: 10, alignItems: 'center', marginTop: 4 },
-  primaryBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
-  switchText: { color: '#818cf8', textAlign: 'center', marginTop: 16, fontSize: 13 },
+  primaryBtn: { backgroundColor: '#f0b232', padding: 14, borderRadius: 10, alignItems: 'center', marginTop: 4 },
+  primaryBtnText: { color: '#0a0a0f', fontWeight: '700', fontSize: 14 },
+  switchText: { color: '#f0b232', textAlign: 'center', marginTop: 16, fontSize: 13 },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -769,29 +862,29 @@ const styles = StyleSheet.create({
   messagesList: { flex: 1, padding: 14 },
   emptyText: { color: '#64748b', textAlign: 'center', marginTop: 40, fontSize: 13 },
   bubble: { padding: 12, borderRadius: 14, marginBottom: 10, maxWidth: '85%' },
-  userBubble: { backgroundColor: '#312e81', alignSelf: 'flex-end' },
-  botBubble: { backgroundColor: '#0f0f1a', borderWidth: 1, borderColor: '#1e293b', alignSelf: 'flex-start' },
-  bubbleText: { color: '#f8fafc', fontSize: 14, lineHeight: 20 },
+  userBubble: { backgroundColor: '#171925', borderWidth: 1, borderColor: '#f0b23255', alignSelf: 'flex-end' },
+  botBubble: { backgroundColor: '#11121a', borderWidth: 1, borderColor: '#f4f1ea14', alignSelf: 'flex-start' },
+  bubbleText: { color: '#f4f1ea', fontSize: 14, lineHeight: 20 },
   composer: {
     flexDirection: 'row',
     padding: 10,
     gap: 8,
     borderTopWidth: 1,
-    borderTopColor: '#1e293b',
-    backgroundColor: '#0b0b15'
+    borderTopColor: '#f4f1ea14',
+    backgroundColor: '#0d0e15'
   },
   composerInput: {
     flex: 1,
-    backgroundColor: '#07070f',
-    color: '#ffffff',
+    backgroundColor: '#0a0a0f',
+    color: '#f4f1ea',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: '#f4f1ea22'
   },
-  sendBtn: { backgroundColor: '#6366f1', borderRadius: 10, paddingHorizontal: 16, justifyContent: 'center' },
-  sendText: { color: '#ffffff', fontWeight: '700', fontSize: 13 },
+  sendBtn: { backgroundColor: '#f0b232', borderRadius: 10, paddingHorizontal: 16, justifyContent: 'center' },
+  sendText: { color: '#0a0a0f', fontWeight: '700', fontSize: 13 },
   taskCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -805,16 +898,16 @@ const styles = StyleSheet.create({
   },
   taskTitle: { color: '#f8fafc', fontSize: 14 },
   deleteText: { color: '#f87171', fontSize: 12, fontWeight: '600', marginLeft: 12 },
-  memCategory: { color: '#22d3ee', fontSize: 10, fontWeight: '700', marginBottom: 4 },
+  memCategory: { color: '#f0b232', fontSize: 10, fontWeight: '700', marginBottom: 4 },
   settingsBox: { padding: 20, gap: 8 },
   tabBar: {
     flexDirection: 'row',
     borderTopWidth: 1,
-    borderTopColor: '#1e293b',
-    backgroundColor: '#0b0b15'
+    borderTopColor: '#f4f1ea14',
+    backgroundColor: '#0d0e15'
   },
   tabItem: { flex: 1, paddingVertical: 12, alignItems: 'center' },
-  tabItemActive: { borderTopWidth: 2, borderTopColor: '#6366f1' },
-  tabLabel: { color: '#64748b', fontSize: 11, fontWeight: '700' },
-  tabLabelActive: { color: '#ffffff' }
+  tabItemActive: { borderTopWidth: 2, borderTopColor: '#f0b232' },
+  tabLabel: { color: '#6c7388', fontSize: 11, fontWeight: '700' },
+  tabLabelActive: { color: '#f0b232' }
 });

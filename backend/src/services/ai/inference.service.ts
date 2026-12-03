@@ -3,7 +3,6 @@ import {
   ChatStreamChunk,
   getSystemPromptForMode,
   FirestoreMessage,
-  InferenceBackend,
   TOOL_NAMES
 } from '@bantai/shared';
 import crypto from 'crypto';
@@ -35,13 +34,13 @@ export interface ChatInferenceParams {
  * Connects directly to local Ollama, llama.cpp, vLLM, or self-hosted local fallback engine.
  */
 export class InferenceService {
-  private activeProvider: 'ollama' | 'llamacpp' | 'vllm' | 'local_engine';
+  private activeProvider: 'ollama' | 'local_engine';
 
   constructor() {
     this.activeProvider = config.inferenceProvider;
   }
 
-  setProvider(provider: 'ollama' | 'llamacpp' | 'vllm' | 'local_engine') {
+  setProvider(provider: 'ollama' | 'local_engine') {
     this.activeProvider = provider;
   }
 
@@ -79,67 +78,25 @@ export class InferenceService {
       }
     }
 
-    if (this.activeProvider === 'llamacpp') {
-      try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 2000);
-        const res = await fetch(`${config.llamacppBaseUrl}/health`, { signal: controller.signal });
-        clearTimeout(timeout);
-        return { provider: 'llamacpp', isAlive: res.ok, availableModels: ['local_gguf'] };
-      } catch (err: unknown) {
-        return {
-          provider: 'llamacpp',
-          isAlive: false,
-          availableModels: [],
-          error: `llama.cpp not reachable at ${config.llamacppBaseUrl}: ${(err as Error).message}`
-        };
-      }
-    }
-
-    if (this.activeProvider === 'vllm') {
-      try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 2000);
-        const healthRes = await fetch(`${config.vllmBaseUrl}/health`, { signal: controller.signal });
-        clearTimeout(timeout);
-        let availableModels: string[] = [];
-        if (healthRes.ok) {
-          try {
-            const modelsRes = await fetch(`${config.vllmBaseUrl}/v1/models`);
-            if (modelsRes.ok) {
-              const body = (await modelsRes.json()) as { data?: Array<{ id: string }> };
-              availableModels = body.data?.map(m => m.id) || [];
-            }
-          } catch {
-            // /v1/models is optional metadata
-          }
-        }
-        return { provider: 'vllm', isAlive: healthRes.ok, availableModels };
-      } catch (err: unknown) {
-        return {
-          provider: 'vllm',
-          isAlive: false,
-          availableModels: [],
-          error: `vLLM not reachable at ${config.vllmBaseUrl}: ${(err as Error).message}`
-        };
-      }
-    }
-
     return {
       provider: 'local_engine',
       isAlive: true,
-      availableModels: ['qwen2.5:7b-bantai-specialized', 'qwen2.5:3b-bantai-specialized']
+      availableModels: ['qwen2.5:7b-bantai-pro', 'qwen2.5:3b-bantai-lite']
     };
   }
 
   private resolveTargetModel(requestedModelId: string): string {
     const MODEL_BASE_MAP: Record<string, string> = {
-      chhotu: 'bantai-chhotu',
-      bhai: 'bantai-bhai',
-      'qwen2.5:7b': 'bantai-bhai',
-      'qwen2.5:3b': 'bantai-chhotu',
-      'bantai-bhai': 'bantai-bhai',
-      'bantai-chhotu': 'bantai-chhotu'
+      lite: 'bantai-lite',
+      pro: 'bantai-pro',
+      chhotu: 'bantai-lite',
+      bhai: 'bantai-pro',
+      'qwen2.5:7b': 'bantai-pro',
+      'qwen2.5:3b': 'bantai-lite',
+      'bantai-pro': 'bantai-pro',
+      'bantai-lite': 'bantai-lite',
+      'bantai-bhai': 'bantai-pro',
+      'bantai-chhotu': 'bantai-lite'
     };
     const mappedBase = MODEL_BASE_MAP[requestedModelId] || requestedModelId || config.defaultModel;
     const promotedOverride = stateStore.getSync<string>(`${OLLAMA_MODEL_OVERRIDE_KEY}${mappedBase}`);
@@ -276,36 +233,6 @@ export class InferenceService {
       }
     }
 
-    // Try llama.cpp if configured
-    if (this.activeProvider === 'llamacpp') {
-      try {
-        return await this.streamOpenAICompatible(
-          `${config.llamacppBaseUrl}/v1/chat/completions`,
-          'llamacpp',
-          targetModel,
-          formattedMessages,
-          onChunk
-        );
-      } catch (err) {
-        console.warn('[InferenceService] llama.cpp stream failed. Falling back to offline fallback engine.', (err as Error).message);
-      }
-    }
-
-    // Try vLLM if configured
-    if (this.activeProvider === 'vllm') {
-      try {
-        return await this.streamOpenAICompatible(
-          `${config.vllmBaseUrl}/v1/chat/completions`,
-          'vllm',
-          targetModel,
-          formattedMessages,
-          onChunk
-        );
-      } catch (err) {
-        console.warn('[InferenceService] vLLM stream failed. Falling back to offline fallback engine.', (err as Error).message);
-      }
-    }
-
     // Deterministic offline fallback engine
     return await this.streamFromLocalEngine(params, formattedMessages, onChunk);
   }
@@ -429,70 +356,8 @@ export class InferenceService {
     return firstPass.fullText;
   }
 
-  private async streamOpenAICompatible(
-    endpointUrl: string,
-    providerName: InferenceBackend,
-    modelId: string,
-    messages: Array<{ role: string; content: string }>,
-    onChunk: (chunk: ChatStreamChunk) => void
-  ): Promise<string> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 60000);
-    let res: globalThis.Response;
-    try {
-      res = await fetch(endpointUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          ...(providerName === 'vllm' ? { model: modelId } : {}),
-          messages,
-          stream: true,
-          temperature: 0.7
-        })
-      });
-    } finally {
-      clearTimeout(timer);
-    }
-
-    if (!res.ok || !res.body) {
-      throw new Error(`${providerName} returned status ${res.status}`);
-    }
-
-    onChunk({ type: 'thought', content: '', runtimeProvider: providerName, fallbackActive: false });
-
-    let fullText = '';
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunkStr = decoder.decode(value, { stream: true });
-      const lines = chunkStr.split('\n');
-
-      for (const line of lines) {
-        if (line.startsWith('data: ') && !line.includes('[DONE]')) {
-          try {
-            const json = JSON.parse(line.substring(6));
-            const token = json.choices?.[0]?.delta?.content || '';
-            if (token) {
-              fullText += token;
-              onChunk({ type: 'token', content: token });
-            }
-          } catch {
-            // ignore
-          }
-        }
-      }
-    }
-
-    onChunk({ type: 'done', finishReason: 'stop', runtimeProvider: providerName, fallbackActive: false });
-    return fullText;
-  }
-
   /**
-   * Deterministic offline fallback engine when Ollama/llama.cpp/vLLM daemon is not running.
+   * Deterministic offline fallback engine when Ollama daemon is not running.
    * Responds cleanly in Balanced, Developer, Academic, or Professional styles without external APIs.
    */
   private async streamFromLocalEngine(
@@ -558,12 +423,13 @@ export class InferenceService {
   private generateLocalResponse(
     query: string,
     mode: PersonalityMode,
-    modelId: string = 'bhai',
+    modelId: string = 'pro',
     context?: string,
     passedUserName?: string
   ): string {
     const qLower = query.toLowerCase().trim();
-    const modelBadge = modelId === 'chhotu' ? '⚡ BANTAI Chhotu' : '🤝 BANTAI Bhai';
+    const isLite = modelId === 'lite' || modelId === 'chhotu' || modelId.includes('3b');
+    const modelBadge = isLite ? '⚡ BANTAI Lite' : '🧠 BANTAI Pro';
 
     let userName = passedUserName;
     if (!userName && context) {
@@ -632,8 +498,8 @@ export class InferenceService {
       return `I am **${modelBadge}** (*Apna Model. Apna Dimaag. Apna AI.*), a self-hosted local-first AI workbench built for private engineering, structured reasoning, RAG retrieval, and human-approved tool workflows.`;
     }
 
-    if (qLower.includes('model family') || qLower.includes('models') || qLower.includes('chhotu') || qLower.includes('bhai')) {
-      return `### BANTAI Local Model Lineup\n\n| Model | Parameters | Base Arch | RAM / VRAM | Primary Use Case |\n| :--- | :--- | :--- | :--- | :--- |\n| **⚡ BANTAI Chhotu** | 3B | Qwen 2.5 3B | 4 GB / 2 GB | Low latency & edge laptops |\n| **🤝 BANTAI Bhai** | 7B | Qwen 2.5 7B | 8 GB / 6 GB | Daily coding, reasoning & bilingual writing |\n\n*Runtime Note: Currently using the deterministic offline fallback engine. Start Ollama for live generative LLM inference.*`;
+    if (qLower.includes('model family') || qLower.includes('models') || qLower.includes('lite') || qLower.includes('pro') || qLower.includes('chhotu') || qLower.includes('bhai')) {
+      return `### BANTAI Local Model Lineup\n\n| Model | Parameters | Base Arch | RAM / VRAM | Primary Use Case |\n| :--- | :--- | :--- | :--- | :--- |\n| **⚡ BANTAI Lite** | 3B | Qwen 2.5 3B | 4 GB / None | Fast replies & lightweight laptops |\n| **🧠 BANTAI Pro** | 7B | Qwen 2.5 7B | 8 GB / 6 GB | Daily engineering, reasoning & bilingual writing |\n\n*Runtime Note: Currently using the deterministic offline fallback engine. Start Ollama for live generative LLM inference.*`;
     }
 
     // 4. Memory lookup

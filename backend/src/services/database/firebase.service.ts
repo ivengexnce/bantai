@@ -1,6 +1,8 @@
 import {
   FirestoreConversation,
   FirestoreMessage,
+  MessageFeedback,
+  MessageSignals,
   FirestoreTask,
   FirestoreReminder,
   FirestoreMemory,
@@ -15,6 +17,15 @@ import { initializeApp, getApps, App, cert, ServiceAccount } from 'firebase-admi
 import { getFirestore, Firestore, QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { config } from '../../config/env';
 import { writeJsonAtomic } from '../../utils/atomic_fs';
+import { scoreFromMessageSignals } from '../learning/signal_scoring';
+
+function stripUndefined<T extends Record<string, any>>(obj: T): T {
+  const out: Record<string, any> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) out[k] = v;
+  }
+  return out as T;
+}
 
 type FirestoreLocalCollection =
   | 'conversations'
@@ -380,6 +391,18 @@ export class FirebaseFirestoreService {
   }
 
   async recordFeedback(userId: string, messageId: string, feedback: FirestoreMessage['feedback']): Promise<boolean> {
+    const cleanFeedback = feedback ? stripUndefined(feedback) : undefined;
+    const hasCorrection = Boolean(cleanFeedback?.correctionText && cleanFeedback.correctionText.trim().length >= 10);
+
+    const applyUpdate = (msg: FirestoreMessage): MessageSignals => {
+      const mergedSignals = stripUndefined({
+        ...(msg.signals || {}),
+        updatedAt: new Date().toISOString()
+      });
+      mergedSignals.qualityScore = scoreFromMessageSignals(mergedSignals, cleanFeedback?.rating, hasCorrection);
+      return mergedSignals;
+    };
+
     if (this.isLiveFirestore && this.firestore) {
       try {
         const msgRef = this.firestore.collection('messages').doc(messageId);
@@ -387,7 +410,10 @@ export class FirebaseFirestoreService {
         if (!snap.exists || (snap.data() as FirestoreMessage).userId !== userId) {
           return false;
         }
-        await msgRef.update({ feedback });
+        const existing = snap.data() as FirestoreMessage;
+        const nextSignals = applyUpdate(existing);
+        await msgRef.update({ feedback: cleanFeedback, signals: nextSignals });
+        this.patchCachedMessage(existing.conversationId, messageId, { feedback: cleanFeedback, signals: nextSignals });
         return true;
       } catch (e) {
         console.error('[FirebaseService] Live Firestore error:', e);
@@ -396,7 +422,8 @@ export class FirebaseFirestoreService {
     for (const [, msgList] of this.messages.entries()) {
       const msg = msgList.find(m => m.id === messageId && m.userId === userId);
       if (msg) {
-        msg.feedback = feedback;
+        msg.feedback = cleanFeedback;
+        msg.signals = applyUpdate(msg);
         this.persist('messages');
         return true;
       }
@@ -404,29 +431,124 @@ export class FirebaseFirestoreService {
     return false;
   }
 
+  private patchCachedMessage(conversationId: string, messageId: string, patch: Partial<FirestoreMessage>): void {
+    const list = this.messages.get(conversationId);
+    if (!list) return;
+    const msg = list.find(m => m.id === messageId);
+    if (msg) {
+      Object.assign(msg, patch);
+      this.persist('messages');
+    }
+  }
+
+  async updateMessageSignals(
+    userId: string,
+    messageId: string,
+    patch: Partial<MessageSignals>
+  ): Promise<FirestoreMessage | null> {
+    const buildSignals = (msg: FirestoreMessage): MessageSignals => {
+      const hasCorrection = Boolean(msg.feedback?.correctionText && msg.feedback.correctionText.trim().length >= 10);
+      const merged: MessageSignals = stripUndefined({
+        ...(msg.signals || {}),
+        ...patch,
+        updatedAt: new Date().toISOString()
+      });
+      merged.qualityScore = scoreFromMessageSignals(merged, msg.feedback?.rating, hasCorrection);
+      return merged;
+    };
+
+    if (this.isLiveFirestore && this.firestore) {
+      try {
+        const msgRef = this.firestore.collection('messages').doc(messageId);
+        const snap = await msgRef.get();
+        if (snap.exists) {
+          const existing = snap.data() as FirestoreMessage;
+          if (existing.userId !== userId) return null;
+          const nextSignals = buildSignals(existing);
+          await msgRef.update({ signals: nextSignals });
+          const updatedMsg: FirestoreMessage = { ...existing, signals: nextSignals };
+          this.patchCachedMessage(existing.conversationId, messageId, { signals: nextSignals });
+          return updatedMsg;
+        }
+      } catch (e) {
+        console.error('[FirebaseService] Live Firestore error:', e);
+      }
+    }
+
+    for (const [, msgList] of this.messages.entries()) {
+      const msg = msgList.find(m => m.id === messageId && m.userId === userId);
+      if (msg) {
+        msg.signals = buildSignals(msg);
+        this.persist('messages');
+        return msg;
+      }
+    }
+    return null;
+  }
+
+  async findAssistantMessageByPlanStep(
+    userId: string,
+    conversationId: string,
+    planId: string,
+    stepIndex: number
+  ): Promise<FirestoreMessage | null> {
+    try {
+      const hist = await this.getMessages(userId, conversationId);
+      const match = [...hist].reverse().find(
+        m => m.role === 'assistant' && m.toolCalls?.some(tc => tc.planId === planId && tc.stepIndex === stepIndex)
+      );
+      return match || null;
+    } catch {
+      return null;
+    }
+  }
+
   async getMessageFeedbackContext(
     userId: string,
     messageId: string
   ): Promise<{
+    conversationId: string;
     userQuery: string;
     assistantResponse: string;
     personalityMode: FirestoreMessage['personalityMode'];
     usedPrivateContext?: boolean;
+    feedback?: MessageFeedback;
+    signals?: MessageSignals;
+    firstRejectedAttempt?: string;
   } | null> {
-    for (const [convId, msgList] of this.messages.entries()) {
+    const buildContext = (msgList: FirestoreMessage[], idx: number) => {
+      const targetMsg = msgList[idx];
+      const prevUser = [...msgList.slice(0, idx)].reverse().find(m => m.role === 'user');
+      if (!prevUser || !targetMsg.content) return null;
+
+      // Walk back any regeneration chain (`replacedByMessageId`) to capture Attempt #1 for DPO
+      let rootAttempt: FirestoreMessage | undefined;
+      let cursorId = targetMsg.id;
+      for (let hop = 0; hop < 10; hop++) {
+        const predecessor = msgList.find(m => m.role === 'assistant' && m.signals?.replacedByMessageId === cursorId);
+        if (!predecessor) break;
+        rootAttempt = predecessor;
+        cursorId = predecessor.id;
+      }
+
+      const conv = this.conversations.get(targetMsg.conversationId);
+      return {
+        conversationId: targetMsg.conversationId,
+        userQuery: prevUser.content,
+        assistantResponse: targetMsg.content,
+        personalityMode: targetMsg.personalityMode || conv?.personalityMode || 'balanced',
+        usedPrivateContext: targetMsg.usedPrivateContext,
+        feedback: targetMsg.feedback,
+        signals: targetMsg.signals,
+        ...(rootAttempt?.content ? { firstRejectedAttempt: rootAttempt.content } : {})
+      };
+    };
+
+    for (const [, msgList] of this.messages.entries()) {
       const idx = msgList.findIndex(m => m.id === messageId && m.userId === userId);
       if (idx !== -1) {
-        const targetMsg = msgList[idx];
-        const prevUser = [...msgList.slice(0, idx)].reverse().find(m => m.role === 'user');
-        const conv = this.conversations.get(convId);
-        if (prevUser && targetMsg.content) {
-          return {
-            userQuery: prevUser.content,
-            assistantResponse: targetMsg.content,
-            personalityMode: targetMsg.personalityMode || conv?.personalityMode || 'balanced',
-            usedPrivateContext: targetMsg.usedPrivateContext
-          };
-        }
+        const ctx = buildContext(msgList, idx);
+        if (ctx) return ctx;
       }
     }
     if (this.isLiveFirestore && this.firestore) {
@@ -437,14 +559,8 @@ export class FirebaseFirestoreService {
         if (target.userId !== userId) return null;
         const hist = await this.getMessages(userId, target.conversationId);
         const idx = hist.findIndex((m: FirestoreMessage) => m.id === messageId);
-        const prevUser = idx > 0 ? [...hist.slice(0, idx)].reverse().find((m: FirestoreMessage) => m.role === 'user') : undefined;
-        if (prevUser) {
-          return {
-            userQuery: prevUser.content,
-            assistantResponse: target.content,
-            personalityMode: target.personalityMode || 'balanced',
-            usedPrivateContext: target.usedPrivateContext
-          };
+        if (idx > 0) {
+          return buildContext(hist, idx);
         }
       } catch {
         // ignore live lookup error

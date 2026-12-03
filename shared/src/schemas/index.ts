@@ -4,12 +4,24 @@ export const PersonalityModeEnum = z.enum(['balanced', 'professional', 'develope
 export const TaskPriorityEnum = z.enum(['low', 'medium', 'high', 'urgent']);
 export const TaskStatusEnum = z.enum(['pending', 'in_progress', 'completed', 'cancelled']);
 
+export const UserSexEnum = z.enum(['male', 'female', 'other', 'prefer_not_to_say']);
+
 // Auth Schemas
 export const SignupRequestSchema = z.object({
   email: z.string().trim().email('Valid email required').max(254, 'Email too long'),
   password: z.string().min(8, 'Password must be at least 8 characters').max(72, 'Password must be at most 72 characters'),
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100, 'Name too long'),
-  username: z.string().trim().min(3, 'Username must be at least 3 characters').max(40, 'Username too long').regex(/^[a-zA-Z0-9_]+$/, 'Alphanumeric and underscores only')
+  username: z.string().trim().min(3, 'Username must be at least 3 characters').max(40, 'Username too long').regex(/^[a-zA-Z0-9_]+$/, 'Alphanumeric and underscores only'),
+  phone: z.string().trim().min(7, 'Phone number too short').max(24, 'Phone number too long').regex(/^[+\d\s()-]{7,24}$/, 'Invalid phone format').optional().or(z.literal('')),
+  sex: UserSexEnum.optional(),
+  address: z.string().trim().max(300, 'Address too long').optional()
+});
+
+export const UpdateProfileSchema = z.object({
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100, 'Name too long').optional(),
+  phone: z.string().trim().max(24, 'Phone number too long').refine(val => val === '' || /^[+\d\s()-]{7,24}$/.test(val), 'Invalid phone format').optional(),
+  sex: UserSexEnum.optional(),
+  address: z.string().trim().max(300, 'Address too long').optional()
 });
 
 export const LoginRequestSchema = z.object({
@@ -71,7 +83,7 @@ export const UpdateConsentSchema = z.object({
 export const CreateConversationSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   personalityMode: PersonalityModeEnum.default('balanced'),
-  modelId: z.string().trim().min(1).max(64).default('bhai')
+  modelId: z.string().trim().min(1).max(64).default('pro')
 });
 
 export const SendMessageRequestSchema = z.object({
@@ -80,7 +92,8 @@ export const SendMessageRequestSchema = z.object({
   personalityMode: PersonalityModeEnum.optional(),
   modelId: z.string().trim().max(64).optional(),
   attachmentIds: z.array(z.string().max(128)).max(10).optional(),
-  enableTools: z.boolean().optional()
+  enableTools: z.boolean().optional(),
+  regenerateOfMessageId: z.string().trim().min(1).max(128).optional()
 });
 
 export const MessageFeedbackSchema = z.object({
@@ -88,6 +101,11 @@ export const MessageFeedbackSchema = z.object({
   rating: z.enum(['up', 'down']),
   reason: z.enum(['inaccurate', 'unhelpful', 'out_of_character', 'hallucination', 'other']).optional(),
   correctionText: z.string().max(1000).optional()
+});
+
+export const MessageSignalSchema = z.object({
+  messageId: z.string().trim().min(1).max(128),
+  signal: z.enum(['copied', 'stop_early'])
 });
 
 // Task Schemas
@@ -207,12 +225,4 @@ export const PromoteAdapterSchema = z.object({
 
 export const RollbackAdapterSchema = z.object({
   targetVersion: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9._-]+$/, 'Invalid adapter version tag').optional()
-});
-
-// Local Voice Synthesis Schema (Zero API Key — OS Speech / Local Neural Engine)
-export const SynthesizeVoiceSchema = z.object({
-  text: z.string().trim().min(1, 'Text to synthesize is required.').max(5000, 'Text exceeds 5000 character limit'),
-  voiceId: z.string().regex(/^[a-zA-Z0-9_-]{3,64}$/, 'Invalid voiceId format').optional(),
-  rate: z.number().min(0.5).max(2.0).optional(),
-  gender: z.enum(['male', 'female']).optional()
 });

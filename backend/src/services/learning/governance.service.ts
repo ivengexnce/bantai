@@ -56,8 +56,8 @@ export class ModelGovernanceService {
       active_version: 'v1.0-default',
       models: {
         'v1.0-default': {
-          adapter_id: 'bantai-bhai',
-          base_model: 'Qwen/Qwen2.5-3B-Instruct',
+          adapter_id: 'bantai-pro',
+          base_model: 'Qwen/Qwen2.5-7B-Instruct',
           status: 'ACTIVE',
           registered_at: now,
           eval_score: 72.0,
@@ -176,7 +176,7 @@ export class ModelGovernanceService {
     const modelfilePath = path.join(this.modelfilesDir, `Modelfile.${version}`);
     fs.writeFileSync(modelfilePath, modelfileContent, { encoding: 'utf8', mode: 0o600 });
 
-    const logicalSlot = target.base_model.toLowerCase().includes('3b') ? 'bantai-chhotu' : 'bantai-bhai';
+    const logicalSlot = target.base_model.toLowerCase().includes('3b') ? 'bantai-lite' : 'bantai-pro';
     await stateStore.set(`${OLLAMA_MODEL_OVERRIDE_KEY}${logicalSlot}`, target.adapter_id);
 
     return { registry: state, modelfilePath, modelfileContent };
@@ -202,8 +202,14 @@ export class ModelGovernanceService {
     });
     writeJsonAtomic(this.registryFile, state);
 
+    const prevEntry = state.models[current];
+    if (prevEntry) {
+      const prevSlot = prevEntry.base_model.toLowerCase().includes('3b') ? 'bantai-lite' : 'bantai-pro';
+      await stateStore.delete(`${OLLAMA_MODEL_OVERRIDE_KEY}${prevSlot}`);
+    }
+
     const restored = state.models[targetVersion];
-    const logicalSlot = restored.base_model.toLowerCase().includes('3b') ? 'bantai-chhotu' : 'bantai-bhai';
+    const logicalSlot = restored.base_model.toLowerCase().includes('3b') ? 'bantai-lite' : 'bantai-pro';
     if (targetVersion === 'v1.0-default') {
       await stateStore.delete(`${OLLAMA_MODEL_OVERRIDE_KEY}${logicalSlot}`);
     } else {

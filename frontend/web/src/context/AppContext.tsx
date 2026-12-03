@@ -4,13 +4,15 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { SafeUserProfile, FirestoreConversation, PersonalityMode } from '@bantai/shared';
 import { api } from '../lib/api';
 
-export type AppView = 'chat' | 'agent' | 'memory' | 'finetune' | 'settings';
+export type AppView = 'chat' | 'workspace' | 'settings';
 
 interface AppContextType {
   user: SafeUserProfile | null;
   setUser: (u: SafeUserProfile | null) => void;
   isLoadingUser: boolean;
   localWorkstationAvailable: boolean;
+  googleOAuthEnabled: boolean;
+  googleClientId: string | null;
   activeView: AppView;
   setActiveView: (view: AppView) => void;
   conversations: FirestoreConversation[];
@@ -32,11 +34,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SafeUserProfile | null>(null);
   const [isLoadingUser, setIsLoadingUser] = useState(true);
   const [localWorkstationAvailable, setLocalWorkstationAvailable] = useState(false);
+  const [googleClientId, setGoogleClientId] = useState<string | null>(
+    process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || null
+  );
   const [activeView, setActiveView] = useState<AppView>('chat');
   const [conversations, setConversations] = useState<FirestoreConversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [personalityMode, setPersonalityMode] = useState<PersonalityMode>('balanced');
-  const [selectedModel, setSelectedModel] = useState<string>('bhai');
+  const [selectedModel, setSelectedModel] = useState<string>('pro');
 
   const refreshConversations = useCallback(async () => {
     try {
@@ -60,6 +65,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         const session = await api.getSession();
         setLocalWorkstationAvailable(Boolean(session.localWorkstationAvailable));
+        if (session.googleClientId) {
+          setGoogleClientId(session.googleClientId);
+        }
         if (session.authenticated && session.user) {
           setUser(session.user);
           if (session.user.preferences?.defaultPersonalityMode) {
@@ -115,6 +123,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setUser,
         isLoadingUser,
         localWorkstationAvailable,
+        googleOAuthEnabled: Boolean(googleClientId),
+        googleClientId,
         activeView,
         setActiveView,
         conversations,

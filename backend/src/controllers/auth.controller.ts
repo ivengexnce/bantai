@@ -29,6 +29,7 @@ import {
   GoogleAuthRequestSchema,
   UpdatePreferencesSchema,
   UpdateConsentSchema,
+  UpdateProfileSchema,
   DEFAULT_USER_PREFERENCES,
   DEFAULT_LEARNING_CONSENT,
   MongoUser
@@ -44,7 +45,7 @@ export class AuthController {
         return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
       }
 
-      const { email, password, name, username } = parsed.data;
+      const { email, password, name, username, phone, sex, address } = parsed.data;
 
       const existingEmail = await mongoUserService.findByEmail(email);
       if (existingEmail) {
@@ -67,6 +68,9 @@ export class AuthController {
         email: email.toLowerCase(),
         name,
         username: username.toLowerCase(),
+        ...(phone && phone.trim() ? { phone: phone.trim() } : {}),
+        ...(sex ? { sex } : {}),
+        ...(address && address.trim() ? { address: address.trim() } : {}),
         passwordHash,
         role: 'user',
         status: 'active',
@@ -413,24 +417,79 @@ export class AuthController {
         return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
       }
 
-      if (!config.enableDevMockOAuth) {
+      const googleClientId = (process.env.GOOGLE_CLIENT_ID || config.googleClientId || '').trim();
+      let verifiedEmail = '';
+      let verifiedName = 'Google User';
+      let verifiedSub = '';
+      let verifiedPicture: string | undefined;
+
+      if (googleClientId) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        try {
+          const verifyRes = await fetch(
+            `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(parsed.data.idToken)}`,
+            { signal: controller.signal }
+          );
+          if (!verifyRes.ok) {
+            return res.status(401).json({ success: false, error: 'Invalid or expired Google ID token.' });
+          }
+          const info = (await verifyRes.json()) as {
+            aud?: string;
+            iss?: string;
+            sub?: string;
+            email?: string;
+            email_verified?: string | boolean;
+            name?: string;
+            picture?: string;
+            exp?: string;
+          };
+          const validIssuer = info.iss === 'accounts.google.com' || info.iss === 'https://accounts.google.com';
+          const emailVerified = info.email_verified === true || info.email_verified === 'true';
+          const notExpired = !info.exp || Number(info.exp) * 1000 > Date.now();
+          if (!validIssuer || !emailVerified || !notExpired || info.aud !== googleClientId || !info.email || !info.sub) {
+            return res.status(401).json({ success: false, error: 'Google token verification failed.' });
+          }
+          verifiedEmail = info.email.toLowerCase();
+          verifiedName = (info.name || verifiedEmail.split('@')[0] || 'Google User').slice(0, 100);
+          verifiedSub = info.sub;
+          verifiedPicture = info.picture;
+        } catch {
+          return res.status(401).json({ success: false, error: 'Unable to verify Google token.' });
+        } finally {
+          clearTimeout(timeout);
+        }
+      } else if (config.enableDevMockOAuth) {
+        verifiedEmail = `google_dev_${Date.now()}@bantai.local`;
+        verifiedName = 'Google User (Dev)';
+        verifiedSub = parsed.data.idToken.substring(0, 20);
+      } else {
         return res.status(501).json({
           success: false,
-          error: 'Google OAuth verification is not configured. Please use email/password login.'
+          error: 'Google OAuth verification is not configured. Set GOOGLE_CLIENT_ID in environment variables.'
         });
       }
 
-      const mockEmail = `google_dev_${Date.now()}@bantai.local`;
-      let user = await mongoUserService.findByEmail(mockEmail);
+      let user = await mongoUserService.findByEmail(verifiedEmail);
 
       if (!user) {
         const userId = crypto.randomUUID();
         const now = new Date().toISOString();
+        const baseHandle = verifiedEmail
+          .split('@')[0]
+          .replace(/[^a-zA-Z0-9_]/g, '_')
+          .slice(0, 24) || 'user';
+        let handle = baseHandle.length >= 3 ? baseHandle : `u_${baseHandle}`;
+        if (await mongoUserService.findByUsername(handle)) {
+          handle = `${handle.slice(0, 28)}_${crypto.randomBytes(3).toString('hex')}`;
+        }
+
         const newUser: MongoUser = {
           userId,
-          email: mockEmail,
-          name: 'Google User (Dev)',
-          username: `guser_${Math.random().toString(36).substring(2, 8)}`,
+          email: verifiedEmail,
+          name: verifiedName,
+          username: handle.toLowerCase(),
+          ...(verifiedPicture ? { avatarUrl: verifiedPicture } : {}),
           role: 'user',
           status: 'active',
           preferences: { ...DEFAULT_USER_PREFERENCES },
@@ -440,12 +499,29 @@ export class AuthController {
           updatedAt: now,
           lastLoginAt: now,
           oauthProvider: 'google',
-          oauthId: parsed.data.idToken.substring(0, 20),
+          oauthId: verifiedSub,
           tokenVersion: 0,
           mfaEnabled: false
         };
         await mongoUserService.createUser(newUser);
         user = newUser;
+      } else {
+        if (user.status !== 'active') {
+          return res.status(403).json({ success: false, error: 'Account is not active.' });
+        }
+        await mongoUserService.linkGoogleAccount(user.userId, verifiedSub, verifiedPicture);
+        if (user.mfaEnabled && user.mfaSecret) {
+          const mfaChallengeToken = signMfaChallengeToken({
+            userId: user.userId,
+            email: user.email,
+            role: user.role,
+            tokenVersion: user.tokenVersion ?? 0
+          });
+          return res.json({
+            success: true,
+            data: { mfaRequired: true, mfaChallengeToken }
+          });
+        }
       }
 
       const token = signToken({
@@ -532,6 +608,8 @@ export class AuthController {
 
   async session(req: Request, res: Response) {
     const localWorkstationAvailable = this.isLoopbackWorkstationRequest(req);
+    const googleClientId = (process.env.GOOGLE_CLIENT_ID || config.googleClientId || '').trim() || null;
+    const googleOAuthEnabled = Boolean(googleClientId);
     try {
       const authHeader = req.headers.authorization;
       const cookies = parseCookies(req);
@@ -545,7 +623,7 @@ export class AuthController {
       if (!token) {
         return res.json({
           success: true,
-          data: { authenticated: false, user: null, localWorkstationAvailable }
+          data: { authenticated: false, user: null, localWorkstationAvailable, googleOAuthEnabled, googleClientId }
         });
       }
 
@@ -554,19 +632,19 @@ export class AuthController {
       if (!fullUser || fullUser.status !== 'active' || (decoded.tokenVersion ?? 0) !== (fullUser.tokenVersion ?? 0)) {
         return res.json({
           success: true,
-          data: { authenticated: false, user: null, localWorkstationAvailable }
+          data: { authenticated: false, user: null, localWorkstationAvailable, googleOAuthEnabled, googleClientId }
         });
       }
 
       const safeUser = await mongoUserService.findSafeProfileById(decoded.userId);
       return res.json({
         success: true,
-        data: { authenticated: Boolean(safeUser), user: safeUser, localWorkstationAvailable }
+        data: { authenticated: Boolean(safeUser), user: safeUser, localWorkstationAvailable, googleOAuthEnabled, googleClientId }
       });
     } catch {
       return res.json({
         success: true,
-        data: { authenticated: false, user: null, localWorkstationAvailable }
+        data: { authenticated: false, user: null, localWorkstationAvailable, googleOAuthEnabled, googleClientId }
       });
     }
   }
@@ -578,6 +656,20 @@ export class AuthController {
       return res.json({ success: true, data: user });
     } catch (err) {
       return sendInternalError(res, 'AuthController.me', err);
+    }
+  }
+
+  async updateProfile(req: AuthenticatedRequest, res: Response) {
+    try {
+      const parsed = UpdateProfileSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
+      }
+
+      const updated = await mongoUserService.updateProfile(req.user!.userId, parsed.data);
+      return res.json({ success: true, data: updated });
+    } catch (err) {
+      return sendInternalError(res, 'AuthController.updateProfile', err);
     }
   }
 

@@ -43,21 +43,19 @@ export const config = {
   dataDir: process.env.DATA_DIR || './data',
 
   // Database Configuration — STRICT SEPARATION
-  // MongoDB: User account and profile ONLY
+  // MongoDB: User account, UID, and encrypted profile/sensitive PII ONLY
   mongoUri: process.env.MONGODB_URI || 'mongodb://localhost:27017/bantai_users',
+  piiEncryptionKey: (process.env.PII_ENCRYPTION_KEY || '').trim(),
 
-  // Firebase: Conversations, messages, storage
+  // Firebase: Conversations, messages, storage (keyed by Mongo userId UID)
   firebaseProjectId: process.env.FIREBASE_PROJECT_ID || 'bantai-production',
   firebaseClientEmail: process.env.FIREBASE_CLIENT_EMAIL || '',
   firebasePrivateKey: (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
   firebaseStorageBucket: process.env.FIREBASE_STORAGE_BUCKET || 'bantai-production.appspot.com',
 
-  // Self-Hosted AI Inference
-  // Strictly NO external third-party inference APIs (no OpenAI, no Anthropic, etc.)
-  inferenceProvider: (process.env.INFERENCE_PROVIDER || 'ollama') as 'ollama' | 'llamacpp' | 'vllm' | 'local_engine',
+  // Self-Hosted AI Inference (Ollama + Offline Helper Fallback)
+  inferenceProvider: (process.env.INFERENCE_PROVIDER || 'ollama') as 'ollama' | 'local_engine',
   ollamaBaseUrl: process.env.OLLAMA_BASE_URL || 'http://localhost:11434',
-  llamacppBaseUrl: process.env.LLAMACPP_BASE_URL || 'http://localhost:8080',
-  vllmBaseUrl: process.env.VLLM_BASE_URL || 'http://localhost:8000',
   defaultModel: process.env.DEFAULT_MODEL || 'qwen2.5:7b',
 
   // Client URLs for CORS
@@ -66,8 +64,8 @@ export const config = {
     .map(u => u.trim())
     .filter(Boolean),
 
-  // Local Voice Synthesis Engine (zero API keys — on-device OS speech + browser Web Speech Neural)
-  localTtsEngine: (process.env.LOCAL_TTS_ENGINE || 'auto').trim().toLowerCase(),
+  // Google OAuth Identity Verification
+  googleClientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
 
   // OAuth Simulation Gate (strictly disabled unless explicit dev flag is set)
   enableDevMockOAuth: nodeEnv === 'development' && process.env.ENABLE_DEV_MOCK_OAUTH === 'true',
@@ -86,14 +84,6 @@ export const config = {
   smtpUser: (process.env.SMTP_USER || '').trim(),
   smtpPass: (process.env.SMTP_PASS || '').trim(),
   smtpFrom: (process.env.SMTP_FROM || 'no-reply@bantai.local').trim(),
-
-  // Per-User Daily Server Local TTS Character Budget (DoS guard; 0 disables server synthesis)
-  voiceMaxCharsPerUserDay: (() => {
-    const raw = process.env.VOICE_MAX_CHARS_PER_USER_DAY;
-    if (raw === undefined) return 100000;
-    const parsed = parseInt(raw, 10);
-    return Number.isNaN(parsed) ? 100000 : Math.max(0, parsed);
-  })(),
 
   // Explicit opt-in Local Workstation Mode (strictly restricted to direct loopback sockets)
   localWorkstationMode: process.env.BANTAI_LOCAL_WORKSTATION === 'true'

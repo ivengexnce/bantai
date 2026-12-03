@@ -16,6 +16,9 @@ export interface MobileUserProfile {
   email: string;
   name: string;
   username: string;
+  phone?: string;
+  sex?: 'male' | 'female' | 'other' | 'prefer_not_to_say';
+  address?: string;
   role: string;
   mfaEnabled?: boolean;
   preferences?: {
@@ -216,6 +219,18 @@ export class MobileApi {
     return this.request<MobileUserProfile>('/auth/me');
   }
 
+  static async updateProfile(updates: {
+    name?: string;
+    phone?: string;
+    sex?: 'male' | 'female' | 'other' | 'prefer_not_to_say';
+    address?: string;
+  }): Promise<MobileUserProfile> {
+    return this.request<MobileUserProfile>('/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(updates)
+    });
+  }
+
   static async logout(allSessions: boolean = false): Promise<void> {
     try {
       await this.request('/auth/logout', {
@@ -236,7 +251,7 @@ export class MobileApi {
   static async createConversation(
     title: string = 'Mobile Chat',
     personalityMode: string = 'balanced',
-    modelId: string = 'chhotu'
+    modelId: string = 'lite'
   ): Promise<MobileConversation> {
     return this.request<MobileConversation>('/chat/conversations', {
       method: 'POST',
@@ -252,7 +267,7 @@ export class MobileApi {
     conversationId: string,
     content: string,
     personalityMode: string = 'balanced',
-    modelId: string = 'chhotu',
+    modelId: string = 'lite',
     onToken?: (partialText: string) => void
   ): Promise<string> {
     const token = await this.getToken();
