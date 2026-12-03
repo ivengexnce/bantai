@@ -76,6 +76,17 @@ Lightweight Expo / React Native Android client featuring:
 
 ---
 
+## MSG-Inspired Personal Memory Engine (`PersonalMemoryService`)
+
+Implemented natively in TypeScript (`backend/src/services/memory/memory.service.ts`) on top of UID-isolated Firestore records without requiring an external graph database:
+
+- **Progressive Hydration (Summary Tier + On-Demand Expansion):** `getFormattedMemoryContext()` injects compact `summary` lines into chat prompts within a strict budget (`maxChars = 1100`, top 6 ranked notes), while full memory expansion (`expandMemories()`) runs on demand when the agent invokes `database_retrieval` (`backend/src/services/agent/tool_registry.service.ts`).
+- **Cue-Dependent Confidence Decay (`missedCues`):** `computeEffectiveConfidence()` evaluates `base * Math.pow(0.95, missedCues)`. Surfaced memories that remain unreferenced across queries accumulate `missedCues` and automatically archive (`status: 'archived'`) once effective confidence drops below `0.25`; relevant hits reset `missedCues` to `0`.
+- **Slot-Aware Contradiction & Tombstoning:** `isContradictingOrSuperseding()` detects updates across entity slots (`database`, `framework`, `language`, `model`, `deploy`) and replacement cues (`instead of`, `switched to`, `ke bajay`, `ab se`) while isolating distinct subcomponents (e.g., `backend` vs `mobile`). Outdated entries are marked `status: 'deprecated'` with `supersededBy` rather than blindly overwritten.
+- **Bilingual Hinglish Extraction & Cross-Script Scoring:** `extractAndStoreMemories()` captures English + Hinglish preferences, goals, projects, and instructions (`mujhe pasand`, `yaad rakhna`, `mera project`), ranked via `tokenizeCrossScript` lexical overlap, 384-dim cosine similarity, effective confidence, and recency boost.
+
+---
+
 ## Quick Start
 
 ### Prerequisites
@@ -159,7 +170,7 @@ node tests/e2e_browser.mjs
 - `tests/chat_and_tools.test.ts`: Personality prompts, calculator, sandboxed JS execution gate, task manager, live/offline SSE chat streaming.
 - `tests/consent_and_learning.test.ts`: PII redaction, opt-in consent checks, memory/learning gating, dataset export, and buffer purge on withdrawal.
 - `tests/api_functional_integration.test.ts`: End-to-end CRUD, SSE, durable agent plan persistence across restarts, RFC 5545 `.ics` / RFC 5322 `.eml`, bounded `.pdf` ingestion, Hybrid BM25 + Cosine RAG ranking, and GDPR wipe.
-- `tests/collective_and_ratelimit.test.ts`: Model resolution (`lite`/`pro`), opt-in privacy guarantees, and rate-limiting behavior.
+- `tests/collective_and_ratelimit.test.ts`: Model resolution (`lite`/`pro`), MSG Hinglish extraction, subcomponent isolation, `missedCues` archival, active tool hydration, opt-in privacy guarantees, and rate limiting.
 - `tests/four_pillars.test.ts`: Core architectural pillar checks across model routing, data isolation, agent tools, and governance.
 - `security/security.test.ts`: CORS allowlist, RBAC, JWT revocation across state reload, TOTP MFA & recovery codes, CSRF double-submit cookies, Google OAuth token verification, forgot-password mail delivery, loopback workstation guard, NoSQL/prototype injection, and rate limiting.
 - `tests/security_static_scan.mjs` & `tests/e2e_browser.mjs`: Static SAST/secret/Docker/Firestore rules scan and headless Chrome full-journey E2E verification across desktop (`1440x900`), tablet (`768x1024`), and mobile (`390x844`).
