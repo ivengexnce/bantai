@@ -54,7 +54,6 @@ describe('Strict Database Architecture & Data Separation', () => {
     const saved = await mongoService.createUser(user);
     expect(saved.userId).toBe('user_sep_1');
     expect(saved.email).toBe('test_sep@bantai.ai');
-    // Password hash must never leak in safe profile
     expect((saved as unknown as { passwordHash?: string }).passwordHash).toBeUndefined();
   });
 
@@ -64,7 +63,7 @@ describe('Strict Database Architecture & Data Separation', () => {
       email: 'leak@bantai.ai',
       name: 'Leak Test',
       username: 'leaktest',
-      messages: ['Hey BANTAI', 'Summarize my sprint tasks'] // FORBIDDEN IN MONGO
+      messages: ['Hey BANTAI', 'Summarize my sprint tasks']
     };
 
     await expect(mongoService.createUser(invalidData as unknown as MongoUser)).rejects.toThrow(
@@ -108,7 +107,6 @@ describe('Strict Database Architecture & Data Separation', () => {
     expect(user1Chats.length).toBe(1);
     expect(user1Chats[0].id).toBe('conv_1');
 
-    // user_sep_1 must NEVER be able to retrieve different_user's conversation
     const unauthorizedAccess = await firebaseService.getConversationById('user_sep_1', 'conv_2');
     expect(unauthorizedAccess).toBeNull();
   });

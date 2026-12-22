@@ -15,7 +15,6 @@ function containsUnsafeKey(value: unknown, depth: number = 0): string | null {
     return null;
   }
 
-  // Check own keys (including non-enumerable __proto__ assigned via JSON.parse)
   for (const key of Object.getOwnPropertyNames(value)) {
     if (FORBIDDEN_KEYS.has(key) || key.startsWith('$')) {
       return key;

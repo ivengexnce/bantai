@@ -28,7 +28,6 @@ const ERROR_TRACEBACK_PATTERN =
  * Compute normalized turn quality score in [0.0, 1.0] combining explicit feedback and implicit actions.
  */
 export function computeTurnQualityScore(input: QualityScoreInput): number {
-  // User-authored correction supplies an explicit DPO chosen answer even when original turn failed
   if (input.hasCorrection) {
     return 0.92;
   }

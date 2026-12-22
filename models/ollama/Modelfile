@@ -7,6 +7,8 @@ FROM qwen2.5:7b
 PARAMETER temperature 0.6
 PARAMETER top_p 0.85
 PARAMETER repeat_penalty 1.15
+PARAMETER num_ctx 4096
+PARAMETER num_predict 1024
 PARAMETER stop "<|im_start|>"
 PARAMETER stop "<|im_end|>"
 

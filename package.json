@@ -15,6 +15,7 @@
     "test": "npm --workspace=@bantai/backend run test",
     "test:security": "npm --workspace=@bantai/backend run test:security",
     "security:scan": "node tests/security_static_scan.mjs",
+    "security:network": "node tests/security_network_audit.mjs",
     "lint": "echo \"Linting all workspaces...\""
   },
   "overrides": {

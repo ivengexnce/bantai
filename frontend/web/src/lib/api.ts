@@ -69,6 +69,56 @@ class ApiClient {
     return await res.json();
   }
 
+  private async solveBrowserPowChallenge(challengeToken: string, difficulty: number): Promise<string | null> {
+    if (typeof window === 'undefined' || !window.crypto?.subtle) return null;
+    const prefix = '0'.repeat(Math.max(2, Math.min(5, difficulty)));
+    const encoder = new TextEncoder();
+    for (let nonce = 0; nonce < 500_000; nonce++) {
+      const buf = await window.crypto.subtle.digest('SHA-256', encoder.encode(`${challengeToken}:${nonce}`));
+      const hex = Array.from(new Uint8Array(buf))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+      if (hex.startsWith(prefix)) {
+        return JSON.stringify({ challengeToken, nonce: String(nonce) });
+      }
+    }
+    return null;
+  }
+
+  private async postAuthWithChallenge<T>(endpoint: string, payload: Record<string, unknown>): Promise<T> {
+    const headers = this.buildHeaders('POST');
+    const res = await fetch(`${API_BASE}${endpoint}`, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+
+    if (
+      res.status === 403 &&
+      data?.captchaRequired &&
+      data?.challenge?.provider === 'bantai_pow' &&
+      data?.challenge?.challengeToken
+    ) {
+      const solved = await this.solveBrowserPowChallenge(
+        String(data.challenge.challengeToken),
+        Number(data.challenge.difficulty || 3)
+      );
+      if (solved) {
+        return await this.request<T>(endpoint, {
+          method: 'POST',
+          body: JSON.stringify({ ...payload, captchaToken: solved })
+        });
+      }
+    }
+
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || `HTTP error ${res.status}`);
+    }
+    return data.data;
+  }
+
   async signup(payload: {
     email: string;
     password: string;
@@ -77,22 +127,17 @@ class ApiClient {
     phone?: string;
     sex?: UserSex;
     address?: string;
+    captchaToken?: string;
   }) {
-    return await this.request<{ user: SafeUserProfile }>('/auth/signup', {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
+    return await this.postAuthWithChallenge<{ user: SafeUserProfile }>('/auth/signup', payload);
   }
 
-  async login(payload: { email: string; password: string }) {
-    return await this.request<{
+  async login(payload: { email: string; password: string; captchaToken?: string }) {
+    return await this.postAuthWithChallenge<{
       user?: SafeUserProfile;
       mfaRequired?: boolean;
       mfaChallengeToken?: string;
-    }>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
+    }>('/auth/login', payload);
   }
 
   async googleAuth(idToken: string) {
@@ -103,6 +148,29 @@ class ApiClient {
     }>('/auth/google', {
       method: 'POST',
       body: JSON.stringify({ idToken })
+    });
+  }
+
+  async sendPhoneOtp(phone: string) {
+    return await this.request<{
+      challengeId: string;
+      maskedPhone: string;
+      expiresInSeconds: number;
+      deliveryTransport: string;
+    }>('/auth/phone/send-otp', {
+      method: 'POST',
+      body: JSON.stringify({ phone })
+    });
+  }
+
+  async verifyPhoneOtp(payload: { challengeId: string; phone: string; code: string; name?: string }) {
+    return await this.request<{
+      user?: SafeUserProfile;
+      mfaRequired?: boolean;
+      mfaChallengeToken?: string;
+    }>('/auth/phone/verify-otp', {
+      method: 'POST',
+      body: JSON.stringify(payload)
     });
   }
 
@@ -127,18 +195,15 @@ class ApiClient {
     });
   }
 
-  async disableMfa(currentPassword: string, code: string) {
+  async disableMfa(currentPassword: string | undefined, code: string) {
     return await this.request<{ user: SafeUserProfile }>('/auth/mfa/disable', {
       method: 'POST',
-      body: JSON.stringify({ currentPassword, code })
+      body: JSON.stringify({ ...(currentPassword ? { currentPassword } : {}), code })
     });
   }
 
-  async forgotPassword(email: string): Promise<void> {
-    await this.request('/auth/forgot-password', {
-      method: 'POST',
-      body: JSON.stringify({ email })
-    });
+  async forgotPassword(email: string, captchaToken?: string): Promise<void> {
+    await this.postAuthWithChallenge('/auth/forgot-password', { email, ...(captchaToken ? { captchaToken } : {}) });
   }
 
   async resetPassword(token: string, newPassword: string): Promise<void> {
@@ -154,6 +219,7 @@ class ApiClient {
     localWorkstationAvailable?: boolean;
     googleOAuthEnabled?: boolean;
     googleClientId?: string | null;
+    phoneOtpEnabled?: boolean;
   }> {
     return await this.request('/auth/session');
   }
@@ -165,10 +231,13 @@ class ApiClient {
     });
   }
 
-  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
-    await this.request('/auth/change-password', {
+  async changePassword(
+    currentPassword: string | undefined,
+    newPassword: string
+  ): Promise<{ token?: string; user?: SafeUserProfile }> {
+    return await this.request<{ token?: string; user?: SafeUserProfile }>('/auth/change-password', {
       method: 'POST',
-      body: JSON.stringify({ currentPassword, newPassword })
+      body: JSON.stringify({ ...(currentPassword ? { currentPassword } : {}), newPassword })
     });
   }
 

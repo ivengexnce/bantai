@@ -11,7 +11,7 @@ import { stateStore } from '../state/state_store.service';
 import crypto from 'crypto';
 
 const PLAN_KEY_PREFIX = 'agent_plan:';
-const PLAN_TTL_MS = 30 * 24 * 3600 * 1000; // 30 days
+const PLAN_TTL_MS = 30 * 24 * 3600 * 1000;
 
 export class AgentPlannerService {
   private async savePlan(plan: AgentExecutionPlan): Promise<void> {

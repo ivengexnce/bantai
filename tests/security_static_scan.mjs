@@ -161,8 +161,13 @@ for (const [label, p] of [
 
 if (fs.existsSync(composePath)) {
   const compose = fs.readFileSync(composePath, 'utf8');
-  if (!compose.includes('127.0.0.1:27017:27017') || !compose.includes('127.0.0.1:11434:11434')) {
-    fail('docker-compose.yml must bind internal DB/Ollama ports strictly to 127.0.0.1');
+  if (
+    !compose.includes('127.0.0.1:27017:27017') ||
+    !compose.includes('127.0.0.1:11434:11434') ||
+    !compose.includes('127.0.0.1}:4000:4000') ||
+    !compose.includes('127.0.0.1}:3001:3001')
+  ) {
+    fail('docker-compose.yml must bind all published service ports strictly to 127.0.0.1 by default');
   }
   if (!compose.includes('no-new-privileges:true') || !compose.includes('cap_drop:')) {
     fail('docker-compose.yml must enforce no-new-privileges and cap_drop ALL');

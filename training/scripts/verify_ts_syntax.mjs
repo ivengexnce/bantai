@@ -7,7 +7,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const require = createRequire(import.meta.url);
 
-// Resolve TypeScript compiler from workspace root node_modules without spawning per-block tsc processes
 const tsPath = path.resolve(__dirname, '..', '..', 'node_modules', 'typescript');
 const ts = require(tsPath);
 

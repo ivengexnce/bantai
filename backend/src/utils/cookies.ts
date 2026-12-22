@@ -58,7 +58,6 @@ export function setAuthCookies(res: Response, jwtToken: string, req?: Request): 
     maxAge: maxAgeMs
   });
 
-  // Readable by same-origin client JS solely for double-submit X-CSRF-Token header
   res.cookie(CSRF_COOKIE_NAME, csrfToken, {
     httpOnly: false,
     sameSite: 'lax',

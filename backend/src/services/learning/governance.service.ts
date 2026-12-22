@@ -33,7 +33,6 @@ export class ModelGovernanceService {
     const repoEval = path.resolve(repoRoot, 'training', 'eval_report.json');
     const defaultDataRegistry = path.join(resolvedData, 'model_registry.json');
 
-    // In test environments with isolated temp DATA_DIR, keep registry mutations out of repo files.
     const isTestEnv = process.env.NODE_ENV === 'test';
     this.registryFile = isTestEnv || !fs.existsSync(path.dirname(repoRegistry))
       ? defaultDataRegistry
@@ -47,7 +46,6 @@ export class ModelGovernanceService {
       try {
         return JSON.parse(fs.readFileSync(this.registryFile, 'utf8')) as ModelRegistryState;
       } catch {
-        // fall through to clean baseline state
       }
     }
 

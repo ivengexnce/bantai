@@ -1,14 +1,22 @@
 import crypto from 'crypto';
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
-import { mongoUserService } from '../services/database/mongo.service';
+import { mongoUserService, computePhoneHash } from '../services/database/mongo.service';
 import { signToken, signMfaChallengeToken, verifyToken, revokeToken } from '../utils/jwt';
 import { AuthenticatedRequest, validateCsrfForCookieRequest } from '../middleware/auth.middleware';
 import { config } from '../config/env';
 import { sanitizeForLog, sendInternalError } from '../utils/security';
 import { SESSION_COOKIE_NAME, clearAuthCookies, parseCookies, setAuthCookies } from '../utils/cookies';
 import { mailerService } from '../services/mail/mailer.service';
+import { maskPhone, normalizePhoneE164, SmsConfigurationError, smsService } from '../services/sms/sms.service';
+import { stateStore } from '../services/state/state_store.service';
 import { learningService } from '../services/learning/learning.service';
+import {
+  authSecurityService,
+  getNormalizedClientIp,
+  isPasswordContainingIdentity,
+  maskEmailForAudit
+} from '../services/auth/auth_security.service';
 import {
   buildOtpAuthUri,
   generateRecoveryCodes,
@@ -27,6 +35,8 @@ import {
   MfaCodeSchema,
   MfaDisableSchema,
   GoogleAuthRequestSchema,
+  PhoneSendOtpSchema,
+  PhoneVerifyOtpSchema,
   UpdatePreferencesSchema,
   UpdateConsentSchema,
   UpdateProfileSchema,
@@ -36,25 +46,133 @@ import {
 } from '@bantai/shared';
 
 const BCRYPT_ROUNDS = 12;
+const PHONE_OTP_TTL_MS = 5 * 60 * 1000;
+const PHONE_OTP_COOLDOWN_MS = 60 * 1000;
+const PHONE_OTP_MAX_ATTEMPTS = 5;
+
+interface PhoneOtpChallengeRecord {
+  phoneHash: string;
+  otpHash: string;
+  attempts: number;
+  maxAttempts: number;
+}
+
+function hashPhoneOtp(challengeId: string, phoneHash: string, otp: string): string {
+  return crypto
+    .createHmac('sha256', `${config.jwtSecret}:bantai-phone-otp-v1`)
+    .update(`${challengeId}:${phoneHash}:${otp}`)
+    .digest('hex');
+}
 
 export class AuthController {
+  async issueChallenge(req: Request, res: Response) {
+    const ip = getNormalizedClientIp(req);
+    return res.json({
+      success: true,
+      data: authSecurityService.issueBuiltInChallenge(ip)
+    });
+  }
+
+  async getSecurityAudit(_req: AuthenticatedRequest, res: Response) {
+    return res.json({
+      success: true,
+      data: authSecurityService.getRecentAuditEvents(100)
+    });
+  }
+
+  private async enforceCaptcha(
+    req: Request,
+    res: Response,
+    action: 'signup' | 'login' | 'forgot',
+    email: string | undefined,
+    captchaToken: string | undefined
+  ): Promise<boolean> {
+    const ip = getNormalizedClientIp(req);
+    if (!authSecurityService.isCaptchaRequiredForRequest(action, ip, email)) {
+      return true;
+    }
+
+    const ok = await authSecurityService.verifyCaptchaSubmission(captchaToken, ip);
+    if (!ok) {
+      authSecurityService.logAuditEvent({
+        eventType: 'captcha_failed',
+        severity: 'medium',
+        ip,
+        targetMasked: maskEmailForAudit(email),
+        detail: `Bot/CAPTCHA challenge missing or invalid on ${action}`
+      });
+      res.status(403).json({
+        success: false,
+        error: 'Human verification challenge required.',
+        captchaRequired: true,
+        challenge: authSecurityService.issueBuiltInChallenge(ip)
+      });
+      return false;
+    }
+    return true;
+  }
+
   async signup(req: Request, res: Response) {
     try {
+      const ip = getNormalizedClientIp(req);
       const parsed = SignupRequestSchema.safeParse(req.body);
       if (!parsed.success) {
+        authSecurityService.recordIpSignupAttempt(ip, true);
+        authSecurityService.logAuditEvent({
+          eventType: 'signup_rejected',
+          severity: 'info',
+          ip,
+          detail: parsed.error.issues[0].message
+        });
         return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
       }
 
-      const { email, password, name, username, phone, sex, address } = parsed.data;
+      const { email, password, name, username, phone, sex, address, captchaToken } = parsed.data;
 
-      const existingEmail = await mongoUserService.findByEmail(email);
-      if (existingEmail) {
-        return res.status(409).json({ success: false, error: 'Unable to complete registration with provided credentials' });
+      if (!(await this.enforceCaptcha(req, res, 'signup', email, captchaToken))) {
+        return;
       }
 
-      const existingUsername = await mongoUserService.findByUsername(username);
-      if (existingUsername) {
-        return res.status(409).json({ success: false, error: 'Username is already unavailable' });
+      if (isPasswordContainingIdentity(password, email, username)) {
+        authSecurityService.recordIpSignupAttempt(ip, true);
+        return res.status(400).json({
+          success: false,
+          error: 'Password cannot contain your email address or username'
+        });
+      }
+
+      let normalizedPhone: string | undefined;
+      if (phone && phone.trim()) {
+        const parsedPhone = normalizePhoneE164(phone);
+        if (!parsedPhone) {
+          return res.status(400).json({
+            success: false,
+            error: 'Enter a valid phone number with country code (e.g. +919876543210).'
+          });
+        }
+        normalizedPhone = parsedPhone;
+      }
+
+      // Check email, username, and phone cleanly and emit identical 409 response to prevent account enumeration
+      const [existingEmail, existingUsername, existingPhone] = await Promise.all([
+        mongoUserService.findByEmail(email),
+        mongoUserService.findByUsername(username),
+        normalizedPhone ? mongoUserService.findByPhone(normalizedPhone) : Promise.resolve(null)
+      ]);
+      if (existingEmail || existingUsername || existingPhone) {
+        authSecurityService.recordIpSignupAttempt(ip, false);
+        authSecurityService.recordIpFailure(ip, email, 'signup');
+        authSecurityService.logAuditEvent({
+          eventType: 'signup_rejected',
+          severity: 'medium',
+          ip,
+          targetMasked: maskEmailForAudit(email),
+          detail: 'Duplicate email, username, or phone during registration'
+        });
+        return res.status(409).json({
+          success: false,
+          error: 'Unable to complete registration with provided credentials.'
+        });
       }
 
       const salt = await bcrypt.genSalt(BCRYPT_ROUNDS);
@@ -68,7 +186,7 @@ export class AuthController {
         email: email.toLowerCase(),
         name,
         username: username.toLowerCase(),
-        ...(phone && phone.trim() ? { phone: phone.trim() } : {}),
+        ...(normalizedPhone ? { phone: normalizedPhone, phoneVerified: false } : {}),
         ...(sex ? { sex } : {}),
         ...(address && address.trim() ? { address: address.trim() } : {}),
         passwordHash,
@@ -93,6 +211,15 @@ export class AuthController {
         tokenVersion: 0
       });
       setAuthCookies(res, token, req);
+      authSecurityService.recordIpSignupAttempt(ip, false);
+      authSecurityService.logAuditEvent({
+        eventType: 'signup_success',
+        severity: 'info',
+        ip,
+        userId: safeProfile.userId,
+        targetMasked: maskEmailForAudit(safeProfile.email),
+        detail: 'Account registered'
+      });
 
       return res.status(201).json({
         success: true,
@@ -105,21 +232,44 @@ export class AuthController {
 
   async login(req: Request, res: Response) {
     try {
+      const ip = getNormalizedClientIp(req);
       const parsed = LoginRequestSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
       }
 
-      const { email, password } = parsed.data;
+      const { email, password, captchaToken } = parsed.data;
+
+      // Account-based progressive lockout check (independent of caller IP)
+      const acctLock = authSecurityService.checkAccountLockout(email);
+      if (acctLock.locked) {
+        if (acctLock.retryAfterSec) {
+          res.setHeader('Retry-After', String(acctLock.retryAfterSec));
+        }
+        return res.status(423).json({
+          success: false,
+          error: 'Account temporarily locked due to repeated failed sign-in attempts. Try again later or reset your password.',
+          retryAfterSec: acctLock.retryAfterSec
+        });
+      }
+
+      if (!(await this.enforceCaptcha(req, res, 'login', email, captchaToken))) {
+        return;
+      }
+
       const user = await mongoUserService.findByEmail(email);
 
       if (!user || !user.passwordHash) {
         await bcrypt.compare(password, '$2a$12$invalidhashplaceholderpadding0000000000000000000000000');
+        authSecurityService.recordAccountFailure(email, ip, 'unknown_or_oauth_account');
+        authSecurityService.recordIpFailure(ip, email, 'login');
         return res.status(401).json({ success: false, error: 'Invalid email or password' });
       }
 
       const isValid = await bcrypt.compare(password, user.passwordHash);
       if (!isValid || user.status !== 'active') {
+        authSecurityService.recordAccountFailure(email, ip, 'invalid_password_or_inactive');
+        authSecurityService.recordIpFailure(ip, email, 'login');
         return res.status(401).json({ success: false, error: 'Invalid email or password' });
       }
 
@@ -136,6 +286,7 @@ export class AuthController {
         });
       }
 
+      authSecurityService.clearAccountFailures(email);
       await mongoUserService.updateLastLogin(user.userId);
       const safeProfile = await mongoUserService.findSafeProfileById(user.userId);
       const token = signToken({
@@ -145,6 +296,14 @@ export class AuthController {
         tokenVersion: user.tokenVersion ?? 0
       });
       setAuthCookies(res, token, req);
+      authSecurityService.logAuditEvent({
+        eventType: 'login_success',
+        severity: 'info',
+        ip,
+        userId: user.userId,
+        targetMasked: maskEmailForAudit(user.email),
+        detail: 'Password login succeeded'
+      });
 
       return res.json({
         success: true,
@@ -157,6 +316,7 @@ export class AuthController {
 
   async mfaVerifyChallenge(req: Request, res: Response) {
     try {
+      const ip = getNormalizedClientIp(req);
       const parsed = MfaVerifyChallengeSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
@@ -179,17 +339,43 @@ export class AuthController {
 
       const code = parsed.data.code.trim();
       const totpRes = verifyTotpToken(user.mfaSecret, code, user.mfaLastUsedStep);
-      let verified = totpRes.valid;
+      let verified = false;
 
-      if (verified && totpRes.matchedStep !== undefined) {
-        await mongoUserService.recordTotpStepUsed(user.userId, totpRes.matchedStep);
+      if (totpRes.valid && totpRes.matchedStep !== undefined) {
+        const claimed = await mongoUserService.recordTotpStepUsed(user.userId, totpRes.matchedStep);
+        if (!claimed) {
+          authSecurityService.logAuditEvent({
+            eventType: 'mfa_replay_blocked',
+            severity: 'high',
+            ip,
+            userId: user.userId,
+            targetMasked: maskEmailForAudit(user.email),
+            detail: `Blocked concurrent TOTP step replay (step=${totpRes.matchedStep})`
+          });
+        } else {
+          verified = true;
+        }
       } else {
         verified = await mongoUserService.consumeRecoveryCode(user.userId, hashSecretToken(code));
       }
 
       if (!verified) {
+        const mfaFail = authSecurityService.recordMfaChallengeFailure(decoded.jti, user.email, ip);
+        authSecurityService.recordIpFailure(ip, user.email, 'mfa');
+        if (mfaFail.locked) {
+          revokeToken(decoded.jti, decoded.exp);
+          return res.status(401).json({
+            success: false,
+            error: 'MFA challenge invalidated after too many failed attempts. Please log in again.'
+          });
+        }
         return res.status(401).json({ success: false, error: 'Invalid or already-used verification code.' });
       }
+
+      // Single-use MFA challenge consumption + reset lockout counters
+      authSecurityService.clearMfaChallengeFailures(decoded.jti);
+      revokeToken(decoded.jti, decoded.exp);
+      authSecurityService.clearAccountFailures(user.email);
 
       await mongoUserService.updateLastLogin(user.userId);
       const safeProfile = await mongoUserService.findSafeProfileById(user.userId);
@@ -200,6 +386,14 @@ export class AuthController {
         tokenVersion: user.tokenVersion ?? 0
       });
       setAuthCookies(res, token, req);
+      authSecurityService.logAuditEvent({
+        eventType: 'login_success',
+        severity: 'info',
+        ip,
+        userId: user.userId,
+        targetMasked: maskEmailForAudit(user.email),
+        detail: 'MFA login succeeded'
+      });
 
       return res.json({
         success: true,
@@ -269,13 +463,18 @@ export class AuthController {
       }
 
       const user = await mongoUserService.findById(req.user!.userId);
-      if (!user || !user.passwordHash) {
+      if (!user) {
         return res.status(404).json({ success: false, error: 'User not found' });
       }
 
-      const pwOk = await bcrypt.compare(parsed.data.currentPassword, user.passwordHash);
-      if (!pwOk) {
-        return res.status(401).json({ success: false, error: 'Current password is incorrect' });
+      if (user.passwordHash) {
+        if (!parsed.data.currentPassword) {
+          return res.status(400).json({ success: false, error: 'Current password is required' });
+        }
+        const pwOk = await bcrypt.compare(parsed.data.currentPassword, user.passwordHash);
+        if (!pwOk) {
+          return res.status(401).json({ success: false, error: 'Current password is incorrect' });
+        }
       }
 
       if (user.mfaEnabled && user.mfaSecret) {
@@ -290,11 +489,12 @@ export class AuthController {
       }
 
       const updatedUser = await mongoUserService.disableMfa(user.userId);
+      const freshUser = await mongoUserService.findById(user.userId);
       const freshToken = signToken({
         userId: user.userId,
         email: user.email,
         role: user.role,
-        tokenVersion: user.tokenVersion ?? 0
+        tokenVersion: freshUser?.tokenVersion ?? ((user.tokenVersion ?? 0) + 1)
       });
       setAuthCookies(res, freshToken, req);
 
@@ -325,6 +525,10 @@ export class AuthController {
         return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
       }
 
+      if (!(await this.enforceCaptcha(req, res, 'forgot', parsed.data.email, parsed.data.captchaToken))) {
+        return;
+      }
+
       // Never return reset tokens in HTTP responses or distinguish existing vs non-existing emails
       const rawToken = await this.createPasswordResetTokenForUser(parsed.data.email);
       if (rawToken) {
@@ -347,6 +551,7 @@ export class AuthController {
 
   async resetPassword(req: Request, res: Response) {
     try {
+      const ip = getNormalizedClientIp(req);
       const parsed = ResetPasswordSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
@@ -358,9 +563,25 @@ export class AuthController {
         return res.status(400).json({ success: false, error: 'Invalid or expired password reset token.' });
       }
 
+      if (isPasswordContainingIdentity(parsed.data.newPassword, user.email, user.username)) {
+        return res.status(400).json({
+          success: false,
+          error: 'New password cannot contain your email address or username'
+        });
+      }
+
       const salt = await bcrypt.genSalt(BCRYPT_ROUNDS);
       const newHash = await bcrypt.hash(parsed.data.newPassword, salt);
       await mongoUserService.completePasswordReset(user.userId, newHash);
+      authSecurityService.clearAccountFailures(user.email);
+      authSecurityService.logAuditEvent({
+        eventType: 'password_reset',
+        severity: 'medium',
+        ip,
+        userId: user.userId,
+        targetMasked: maskEmailForAudit(user.email),
+        detail: 'Password reset completed via verified single-use token'
+      });
 
       return res.json({
         success: true,
@@ -373,19 +594,33 @@ export class AuthController {
 
   async changePassword(req: AuthenticatedRequest, res: Response) {
     try {
+      const ip = getNormalizedClientIp(req);
       const parsed = ChangePasswordSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
       }
 
       const user = await mongoUserService.findById(req.user!.userId);
-      if (!user || !user.passwordHash) {
+      if (!user) {
         return res.status(404).json({ success: false, error: 'User not found' });
       }
 
-      const validCurrent = await bcrypt.compare(parsed.data.currentPassword, user.passwordHash);
-      if (!validCurrent) {
-        return res.status(401).json({ success: false, error: 'Current password is incorrect' });
+      const hadPassword = Boolean(user.passwordHash);
+      if (hadPassword && user.passwordHash) {
+        if (!parsed.data.currentPassword) {
+          return res.status(400).json({ success: false, error: 'Current password is required' });
+        }
+        const validCurrent = await bcrypt.compare(parsed.data.currentPassword, user.passwordHash);
+        if (!validCurrent) {
+          return res.status(401).json({ success: false, error: 'Current password is incorrect' });
+        }
+      }
+
+      if (isPasswordContainingIdentity(parsed.data.newPassword, user.email, user.username)) {
+        return res.status(400).json({
+          success: false,
+          error: 'New password cannot contain your email address or username'
+        });
       }
 
       const salt = await bcrypt.genSalt(BCRYPT_ROUNDS);
@@ -399,11 +634,24 @@ export class AuthController {
         tokenVersion: newTokenVersion
       });
       setAuthCookies(res, newToken, req);
+      authSecurityService.logAuditEvent({
+        eventType: 'password_changed',
+        severity: 'medium',
+        ip,
+        userId: user.userId,
+        targetMasked: maskEmailForAudit(user.email),
+        detail: hadPassword
+          ? 'Password changed and prior sessions revoked'
+          : 'Initial password added to OAuth/OTP account and prior sessions revoked'
+      });
 
+      const updatedUser = await mongoUserService.findSafeProfileById(user.userId);
       return res.json({
         success: true,
-        message: 'Password updated and previous sessions invalidated.',
-        data: { token: newToken }
+        message: hadPassword
+          ? 'Password updated and previous sessions invalidated.'
+          : 'Account password set. You can now sign in with email and password as well.',
+        data: { token: newToken, user: updatedUser }
       });
     } catch (err) {
       return sendInternalError(res, 'AuthController.changePassword', err);
@@ -542,6 +790,266 @@ export class AuthController {
     }
   }
 
+  async sendPhoneOtp(req: Request, res: Response) {
+    try {
+      const ip = getNormalizedClientIp(req);
+      const parsed = PhoneSendOtpSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
+      }
+
+      const normalizedPhone = normalizePhoneE164(parsed.data.phone);
+      if (!normalizedPhone) {
+        return res.status(400).json({
+          success: false,
+          error: 'Enter a valid phone number with country code (e.g. +919876543210).'
+        });
+      }
+
+      const phoneHash = computePhoneHash(normalizedPhone);
+      if (!phoneHash) {
+        return res.status(400).json({ success: false, error: 'Invalid phone number.' });
+      }
+
+      const cooldownKey = `phone_otp_cooldown:${phoneHash}`;
+      const activeCooldown = await stateStore.get<{ until: number }>(cooldownKey);
+      if (activeCooldown && activeCooldown.until > Date.now()) {
+        const retryAfterSec = Math.max(1, Math.ceil((activeCooldown.until - Date.now()) / 1000));
+        return res.status(429).json({
+          success: false,
+          error: `Please wait ${retryAfterSec}s before requesting another OTP.`
+        });
+      }
+
+      const challengeId = crypto.randomUUID();
+      const otp = String(crypto.randomInt(100000, 1000000));
+      const challengeKey = `phone_otp:${challengeId}`;
+      const record: PhoneOtpChallengeRecord = {
+        phoneHash,
+        otpHash: hashPhoneOtp(challengeId, phoneHash, otp),
+        attempts: 0,
+        maxAttempts: PHONE_OTP_MAX_ATTEMPTS
+      };
+
+      await stateStore.set(challengeKey, record, PHONE_OTP_TTL_MS);
+
+      let dispatch;
+      try {
+        dispatch = await smsService.sendOtpSms(normalizedPhone, otp);
+      } catch (err) {
+        await stateStore.delete(challengeKey);
+        if (err instanceof SmsConfigurationError) {
+          return res.status(501).json({ success: false, error: err.message });
+        }
+        throw err;
+      }
+
+      await stateStore.set(cooldownKey, { until: Date.now() + PHONE_OTP_COOLDOWN_MS }, PHONE_OTP_COOLDOWN_MS);
+      const maskedPhone = maskPhone(normalizedPhone);
+      authSecurityService.logAuditEvent({
+        eventType: 'phone_otp_sent',
+        severity: 'info',
+        ip,
+        targetMasked: maskedPhone,
+        detail: `Phone OTP dispatched via ${dispatch.transport}`
+      });
+
+      return res.json({
+        success: true,
+        data: {
+          challengeId,
+          maskedPhone,
+          expiresInSeconds: Math.floor(PHONE_OTP_TTL_MS / 1000),
+          deliveryTransport: dispatch.transport
+        }
+      });
+    } catch (err) {
+      return sendInternalError(res, 'AuthController.sendPhoneOtp', err);
+    }
+  }
+
+  async verifyPhoneOtp(req: Request, res: Response) {
+    try {
+      const ip = getNormalizedClientIp(req);
+      const parsed = PhoneVerifyOtpSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
+      }
+
+      const normalizedPhone = normalizePhoneE164(parsed.data.phone);
+      const phoneHash = normalizedPhone ? computePhoneHash(normalizedPhone) : undefined;
+      if (!normalizedPhone || !phoneHash) {
+        return res.status(400).json({
+          success: false,
+          error: 'Enter a valid phone number with country code (e.g. +919876543210).'
+        });
+      }
+
+      const maskedPhone = maskPhone(normalizedPhone);
+      const challengeKey = `phone_otp:${parsed.data.challengeId}`;
+      const record = await stateStore.get<PhoneOtpChallengeRecord>(challengeKey);
+      if (!record) {
+        authSecurityService.recordIpFailure(ip, maskedPhone, 'login');
+        return res.status(401).json({ success: false, error: 'Invalid or expired OTP challenge.' });
+      }
+
+      if (record.phoneHash !== phoneHash) {
+        authSecurityService.recordIpFailure(ip, maskedPhone, 'login');
+        return res.status(401).json({ success: false, error: 'Phone number does not match this OTP request.' });
+      }
+
+      if (record.attempts >= record.maxAttempts) {
+        await stateStore.delete(challengeKey);
+        return res.status(429).json({ success: false, error: 'Too many failed OTP attempts. Request a new OTP.' });
+      }
+
+      const expectedBuf = Buffer.from(record.otpHash, 'hex');
+      const actualBuf = Buffer.from(hashPhoneOtp(parsed.data.challengeId, phoneHash, parsed.data.code.trim()), 'hex');
+      const isMatch = expectedBuf.length === actualBuf.length && crypto.timingSafeEqual(expectedBuf, actualBuf);
+
+      if (!isMatch) {
+        const nextAttempts = record.attempts + 1;
+        authSecurityService.recordIpFailure(ip, maskedPhone, 'login');
+        if (nextAttempts >= record.maxAttempts) {
+          await stateStore.delete(challengeKey);
+          authSecurityService.logAuditEvent({
+            eventType: 'phone_otp_locked',
+            severity: 'high',
+            ip,
+            targetMasked: maskedPhone,
+            detail: 'Phone OTP challenge invalidated after max failed attempts'
+          });
+          return res.status(429).json({
+            success: false,
+            error: 'Too many failed OTP attempts. Please request a new OTP.'
+          });
+        }
+        await stateStore.set(challengeKey, { ...record, attempts: nextAttempts }, PHONE_OTP_TTL_MS);
+        authSecurityService.logAuditEvent({
+          eventType: 'phone_otp_failed',
+          severity: 'medium',
+          ip,
+          targetMasked: maskedPhone,
+          detail: `Invalid phone OTP (${record.maxAttempts - nextAttempts} attempts left)`
+        });
+        return res.status(401).json({
+          success: false,
+          error: `Invalid verification code (${record.maxAttempts - nextAttempts} attempts left).`
+        });
+      }
+
+      // Single-use OTP: invalidate immediately on match
+      await stateStore.delete(challengeKey);
+      await stateStore.delete(`phone_otp_cooldown:${phoneHash}`);
+
+      // Optional: if already authenticated, link & verify phone onto existing UID
+      let authedUserId: string | null = null;
+      try {
+        const authHeader = req.headers.authorization;
+        const cookies = parseCookies(req);
+        const existingToken = authHeader?.startsWith('Bearer ')
+          ? authHeader.slice(7).trim()
+          : cookies[SESSION_COOKIE_NAME] || '';
+        if (existingToken) {
+          const decoded = verifyToken(existingToken, 'session');
+          const owner = await mongoUserService.findById(decoded.userId);
+          if (owner && owner.status === 'active' && (decoded.tokenVersion ?? 0) === (owner.tokenVersion ?? 0)) {
+            authedUserId = owner.userId;
+          }
+        }
+      } catch {
+        authedUserId = null;
+      }
+
+      if (authedUserId) {
+        try {
+          const safeLinked = await mongoUserService.linkVerifiedPhone(authedUserId, normalizedPhone);
+          return res.json({ success: true, data: { user: safeLinked } });
+        } catch (err) {
+          return res.status(409).json({ success: false, error: (err as Error).message });
+        }
+      }
+
+      let user = await mongoUserService.findByPhone(normalizedPhone);
+
+      if (user) {
+        if (user.status !== 'active') {
+          return res.status(403).json({ success: false, error: 'Account is not active.' });
+        }
+        await mongoUserService.linkVerifiedPhone(user.userId, normalizedPhone);
+        if (user.mfaEnabled && user.mfaSecret) {
+          const mfaChallengeToken = signMfaChallengeToken({
+            userId: user.userId,
+            email: user.email,
+            role: user.role,
+            tokenVersion: user.tokenVersion ?? 0
+          });
+          return res.json({
+            success: true,
+            data: { mfaRequired: true, mfaChallengeToken }
+          });
+        }
+      } else {
+        const userId = crypto.randomUUID();
+        const now = new Date().toISOString();
+        const suffix = phoneHash.slice(0, 12);
+        let handle = `phone_${suffix}`;
+        if (await mongoUserService.findByUsername(handle)) {
+          handle = `p_${suffix}_${crypto.randomBytes(2).toString('hex')}`;
+        }
+
+        const created = await mongoUserService.createUser({
+          userId,
+          email: `phone_${suffix}@phone.bantai.local`,
+          name: parsed.data.name?.trim() || `User ${normalizedPhone.slice(-4)}`,
+          username: handle,
+          phone: normalizedPhone,
+          phoneVerified: true,
+          role: 'user',
+          status: 'active',
+          preferences: { ...DEFAULT_USER_PREFERENCES },
+          learningConsent: { ...DEFAULT_LEARNING_CONSENT },
+          subscriptionPlan: 'free',
+          createdAt: now,
+          updatedAt: now,
+          lastLoginAt: now,
+          oauthProvider: 'phone',
+          tokenVersion: 0,
+          mfaEnabled: false
+        });
+        user = await mongoUserService.findById(created.userId);
+      }
+
+      if (!user) {
+        return res.status(500).json({ success: false, error: 'Unable to complete phone login.' });
+      }
+
+      const token = signToken({
+        userId: user.userId,
+        email: user.email,
+        role: user.role,
+        tokenVersion: user.tokenVersion ?? 0
+      });
+      setAuthCookies(res, token, req);
+      const safe = await mongoUserService.findSafeProfileById(user.userId);
+      authSecurityService.logAuditEvent({
+        eventType: 'login_success',
+        severity: 'info',
+        ip,
+        userId: user.userId,
+        targetMasked: maskedPhone,
+        detail: 'Phone OTP authentication succeeded'
+      });
+
+      return res.json({
+        success: true,
+        data: { user: safe, token }
+      });
+    } catch (err) {
+      return sendInternalError(res, 'AuthController.verifyPhoneOtp', err);
+    }
+  }
+
   private isLoopbackWorkstationRequest(req: Request): boolean {
     if (!config.localWorkstationMode) return false;
     if (req.headers['x-forwarded-for']) return false;
@@ -610,6 +1118,7 @@ export class AuthController {
     const localWorkstationAvailable = this.isLoopbackWorkstationRequest(req);
     const googleClientId = (process.env.GOOGLE_CLIENT_ID || config.googleClientId || '').trim() || null;
     const googleOAuthEnabled = Boolean(googleClientId);
+    const phoneOtpEnabled = smsService.isDeliveryAvailable();
     try {
       const authHeader = req.headers.authorization;
       const cookies = parseCookies(req);
@@ -623,7 +1132,14 @@ export class AuthController {
       if (!token) {
         return res.json({
           success: true,
-          data: { authenticated: false, user: null, localWorkstationAvailable, googleOAuthEnabled, googleClientId }
+          data: {
+            authenticated: false,
+            user: null,
+            localWorkstationAvailable,
+            googleOAuthEnabled,
+            googleClientId,
+            phoneOtpEnabled
+          }
         });
       }
 
@@ -632,19 +1148,40 @@ export class AuthController {
       if (!fullUser || fullUser.status !== 'active' || (decoded.tokenVersion ?? 0) !== (fullUser.tokenVersion ?? 0)) {
         return res.json({
           success: true,
-          data: { authenticated: false, user: null, localWorkstationAvailable, googleOAuthEnabled, googleClientId }
+          data: {
+            authenticated: false,
+            user: null,
+            localWorkstationAvailable,
+            googleOAuthEnabled,
+            googleClientId,
+            phoneOtpEnabled
+          }
         });
       }
 
       const safeUser = await mongoUserService.findSafeProfileById(decoded.userId);
       return res.json({
         success: true,
-        data: { authenticated: Boolean(safeUser), user: safeUser, localWorkstationAvailable, googleOAuthEnabled, googleClientId }
+        data: {
+          authenticated: Boolean(safeUser),
+          user: safeUser,
+          localWorkstationAvailable,
+          googleOAuthEnabled,
+          googleClientId,
+          phoneOtpEnabled
+        }
       });
     } catch {
       return res.json({
         success: true,
-        data: { authenticated: false, user: null, localWorkstationAvailable, googleOAuthEnabled, googleClientId }
+        data: {
+          authenticated: false,
+          user: null,
+          localWorkstationAvailable,
+          googleOAuthEnabled,
+          googleClientId,
+          phoneOtpEnabled
+        }
       });
     }
   }
@@ -666,9 +1203,25 @@ export class AuthController {
         return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
       }
 
-      const updated = await mongoUserService.updateProfile(req.user!.userId, parsed.data);
+      const payload = { ...parsed.data };
+      if (payload.phone !== undefined && payload.phone.trim() !== '') {
+        const normalized = normalizePhoneE164(payload.phone);
+        if (!normalized) {
+          return res.status(400).json({
+            success: false,
+            error: 'Enter a valid phone number with country code (e.g. +919876543210).'
+          });
+        }
+        payload.phone = normalized;
+      }
+
+      const updated = await mongoUserService.updateProfile(req.user!.userId, payload);
       return res.json({ success: true, data: updated });
     } catch (err) {
+      const msg = (err as Error).message || '';
+      if (msg.includes('already associated')) {
+        return res.status(409).json({ success: false, error: msg });
+      }
       return sendInternalError(res, 'AuthController.updateProfile', err);
     }
   }

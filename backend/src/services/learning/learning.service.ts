@@ -50,7 +50,7 @@ export interface DatasetManifest {
 
 /**
  * Continuous Learning & Fine-Tuning Pipeline Service
- * 
+ *
  * Strict compliance with opt-in consent:
  * Cross-user model training is STRICTLY OPT-IN and DISABLED BY DEFAULT.
  * Includes PII screening, data provenance tracking, versioned JSONL dataset creation,
@@ -81,25 +81,20 @@ export class LearningService {
       }
     };
 
-    // 1. Secret tokens, Bearer auth, JWTs, AWS keys, and DB URIs (highest priority before IDs/phones)
     redact(/(sk-[a-zA-Z0-9_\-]{16,}|ghp_[a-zA-Z0-9_\-]{20,}|AIza[0-9A-Za-z-_]{35}|AKIA[0-9A-Z]{16})/g, '[REDACTED_TOKEN]');
     redact(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED_TOKEN]');
     redact(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}/g, '[REDACTED_TOKEN]');
     redact(/((?:mongodb(?:\+srv)?|postgres(?:ql)?|redis):\/\/[^:\s/@]+:)([^@\s/]+)(@)/gi, '$1[REDACTED_SECRET]$3');
 
-    // 2. OS user home paths (Windows C:\Users\<name>, macOS /Users/<name>, Linux /home/<name>)
     redact(/([A-Za-z]:\\Users\\|(?<![A-Za-z0-9.-])\/(?:Users|home)\/)([^\s\\/"'`]+)/g, '$1[REDACTED_USER]');
 
-    // 3. National / Tax IDs (Indian PAN & 12-digit Aadhaar) before phone regex
     redact(/\b[A-Z]{5}[0-9]{4}[A-Z]\b/g, '[REDACTED_ID]');
     redact(/\b\d{4}[-\s]\d{4}[-\s]\d{4}\b/g, '[REDACTED_ID]');
     redact(/\b[2-9]\d{11}\b/g, '[REDACTED_ID]');
 
-    // 4. Email regex
     redact(/[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+/g, '[REDACTED_EMAIL]');
 
-    // 5. Phone regex (international & Indian formats with word boundaries)
-    redact(/(?:\+?\d{1,3}[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?)\d{3}[-.\s]?\d{4}\b/g, '[REDACTED_PHONE]');
+    redact(/(?:\+?\d{1,3}[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}|\d{5}[-.\s]?\d{5})\b/g, '[REDACTED_PHONE]');
 
     return { cleanText: clean, hadPII };
   }
@@ -239,26 +234,24 @@ export class LearningService {
     correction?: string;
     rejectedAttempt?: string;
   }): Promise<TrainingExample | null> {
-    // Guardrail 1: Never ingest turns grounded in private memory or personal RAG passages
     if (params.usedPrivateContext) {
       return null;
     }
 
     const consentCheck = await this.canIngestForTraining(params.userId);
     if (!consentCheck.allowed || !consentCheck.userProfile) {
-      return null; // Silently discard per privacy rules
+      return null;
     }
 
     const hasCorrection = Boolean(params.correction && params.correction.trim().length >= 10);
     const targetResponse = hasCorrection ? params.correction!.trim() : params.assistantResponse;
     if (!targetResponse || targetResponse.trim().length < 10) {
-      return null; // Skip low-information responses
+      return null;
     }
 
     const scrubbedQuery = this.scrubProfilePII(params.userQuery, consentCheck.userProfile);
     const scrubbedResp = this.scrubProfilePII(targetResponse, consentCheck.userProfile);
 
-    // Explicit correction takes precedence over regenerated-away attempt for DPO rejected sample
     const rawRejected = hasCorrection ? params.assistantResponse : params.rejectedAttempt;
     const scrubbedRejected = rawRejected ? this.scrubProfilePII(rawRejected, consentCheck.userProfile) : null;
 

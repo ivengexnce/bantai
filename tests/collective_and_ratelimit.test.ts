@@ -39,7 +39,7 @@ describe('MongoDB UID PII Encryption, Progressive Memory Hydration & Rate Limiti
 
     expect(updateRes.status).toBe(200);
     expect(updateRes.body.data.userId).toBe(user.userId);
-    expect(updateRes.body.data.phone).toBe('+91 9876543210');
+    expect(updateRes.body.data.phone).toBe('+919876543210');
     expect(updateRes.body.data.sex).toBe('male');
     expect(updateRes.body.data.address).toBe('Marine Drive, Mumbai 400020');
 

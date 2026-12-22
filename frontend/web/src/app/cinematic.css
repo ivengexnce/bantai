@@ -1,0 +1,521 @@
+/* BANTAI Architectural Kaali-Peeli & Scroll-Driven Motion System */
+:root {
+  --cx-yellow: #ffc619;
+  --cx-ink: #14110f;
+  --cx-indigo: #2b3cff;
+  --cx-mint: #5fe3b4;
+  --cx-pink: #ff3e8a;
+  --cx-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --cx-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* One-time orchestrated Kaali-Peeli taxi drive-in, brake suspension settle, & wheel spin */
+@keyframes cx-taxi-arrive {
+  0% {
+    transform: translateX(-115%);
+  }
+
+  74% {
+    transform: translateX(10px);
+  }
+
+  88% {
+    transform: translateX(-3px);
+  }
+
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes cx-taxi-brake-rock {
+
+  0%,
+  70% {
+    transform: rotate(0deg) translateY(0);
+  }
+
+  82% {
+    transform: rotate(1.8deg) translateY(1px);
+  }
+
+  92% {
+    transform: rotate(-0.8deg) translateY(-1px);
+  }
+
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+}
+
+@keyframes cx-wheel-roll {
+  0% {
+    transform: rotate(0deg);
+  }
+
+  85% {
+    transform: rotate(980deg);
+  }
+
+  100% {
+    transform: rotate(1080deg);
+  }
+}
+
+.cx-taxi-drive {
+  animation: cx-taxi-arrive 1.2s var(--cx-ease) both;
+}
+
+.cx-taxi-body {
+  transform-origin: center bottom;
+  animation: cx-taxi-brake-rock 1.2s var(--cx-ease) both;
+}
+
+.cx-wheel-spin {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: cx-wheel-roll 1.2s var(--cx-ease) both;
+}
+
+/* Line-by-Line Mask Reveal (Phase 7B Pattern 4) */
+@keyframes cx-line-mask {
+  0% {
+    opacity: 0;
+    transform: translateY(108%);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cx-line-wrap {
+  display: block;
+  overflow: hidden;
+}
+
+.cx-line-inner {
+  display: block;
+  animation: cx-line-mask 580ms var(--cx-ease) both;
+  animation-delay: calc(var(--line-i, 0) * 90ms);
+}
+
+/* Scroll reveal (Phase 7B baseline, zero blur, triggers once upward) */
+.cx-reveal {
+  opacity: 0;
+  transform: translate3d(0, 20px, 0);
+  transition: opacity 480ms var(--cx-ease), transform 480ms var(--cx-ease);
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+
+.cx-reveal.is-in {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* 3D Perspective Zoom Spotlight Entry (Phase 7B Pattern 3) */
+.cx-zoom-3d {
+  opacity: 0.72;
+  transform: perspective(1200px) translateY(18px) rotateX(6deg) scale(0.94);
+  transition: opacity 560ms var(--cx-ease), transform 620ms var(--cx-ease), box-shadow 560ms var(--cx-ease);
+}
+
+.cx-zoom-3d.is-in {
+  opacity: 1;
+  transform: perspective(1200px) translateY(0) rotateX(0deg) scale(1);
+}
+
+/* 3D Perspective Slide Flip for Focus-Frame Deck */
+@keyframes cx-slide-3d-in {
+  from {
+    opacity: 0.45;
+    transform: perspective(900px) rotateY(7deg) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(900px) rotateY(0deg) scale(1);
+  }
+}
+
+.cx-slide-3d {
+  animation: cx-slide-3d-in 260ms var(--cx-ease) both;
+}
+
+/* Mouse Spotlight Card (Phase 7C Recipe 06) */
+.cx-spotlight {
+  position: relative;
+  overflow: hidden;
+  transition: border-color 180ms ease, transform 200ms var(--cx-ease);
+}
+
+.cx-spotlight::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 198, 25, 0.14),
+      transparent 65%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cx-spotlight:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Tactile Button Surface */
+.cx-btn {
+  transition: transform 120ms var(--cx-ease), box-shadow 140ms var(--cx-ease), background-color 140ms ease, border-color 140ms ease;
+}
+
+.cx-btn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+}
+
+.cx-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Ink Stamp Pop */
+@keyframes cx-stamp-pop {
+  0% {
+    opacity: 0;
+    transform: scale(1.22) rotate(-6deg);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-3deg);
+  }
+}
+
+.cx-stamp {
+  animation: cx-stamp-pop 280ms var(--cx-ease) both;
+}
+
+/* Ambient Terminal Caret */
+.cx-caret {
+  display: inline-block;
+  width: 0.55ch;
+  height: 1.05em;
+  margin-left: 3px;
+  vertical-align: -0.15em;
+  background: var(--cx-yellow);
+  animation: cx-blink 950ms steps(2) infinite;
+}
+
+@keyframes cx-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Toast Notifications (Phase 7C + Phase 7D Rule #3, #4, #9: fast exits) */
+@keyframes cx-toast-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(18px, -6px, 0) scale(0.96);
+  }
+
+  70% {
+    opacity: 1;
+    transform: translate3d(-2px, 0, 0) scale(1.01);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes cx-toast-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: translate3d(24px, 0, 0) scale(0.96);
+  }
+}
+
+@keyframes cx-toast-countdown {
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.cx-toast-enter {
+  animation: cx-toast-in 260ms var(--cx-ease) both;
+}
+
+.cx-toast-exit {
+  animation: cx-toast-out 170ms cubic-bezier(0.64, 0, 0.78, 0) both;
+}
+
+/* Stroke-Drawn Success Checkmark (Phase 7D Rule #8: Draw the Check) */
+@keyframes cx-draw-stroke {
+  from {
+    stroke-dashoffset: 24;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.cx-draw-check {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: cx-draw-stroke 280ms var(--cx-ease) 50ms forwards;
+}
+
+/* Extra Spring Detent & Icon Micro-Nudge on Interactive Buttons */
+.cx-btn-icon-nudge:hover:not(:disabled) svg,
+.cx-btn:hover:not(:disabled) .cx-nudge-right {
+  transform: translateX(3px);
+}
+
+.cx-nudge-right {
+  transition: transform 150ms var(--cx-spring);
+}
+
+/* ==========================================================================
+   CHAT PARALLAX STUDIO ENGINE + SCROLL-REACTIVE BUTTON PHYSICS
+   ========================================================================== */
+.cx-chat-parallax-glow {
+  position: absolute;
+  inset: -120px 0 auto 0;
+  height: 460px;
+  pointer-events: none;
+  background:
+    radial-gradient(620px circle at 24% 25%, rgba(43, 60, 255, 0.14), transparent 62%),
+    radial-gradient(520px circle at 78% 18%, rgba(60, 232, 166, 0.09), transparent 60%);
+  transform: translate3d(0, calc(var(--chat-scroll-y, 0) * 0.18px), 0);
+  will-change: transform;
+}
+
+.cx-chat-parallax-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.45;
+  background-image:
+    radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px),
+    linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+  background-size: 28px 28px, 84px 84px, 84px 84px;
+  transform: translate3d(0, calc(var(--chat-scroll-y, 0) * -0.07px), 0);
+  will-change: transform;
+}
+
+.btn-parallax {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 170ms var(--cx-spring),
+    box-shadow 180ms var(--cx-ease),
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease;
+  transform: translate3d(0, var(--btn-scroll-shift, 0px), 0);
+}
+
+.btn-parallax::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(180px circle at var(--bx, 50%) var(--by, 50%),
+      rgba(255, 255, 255, 0.18),
+      transparent 65%);
+  transition: opacity 200ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-parallax:hover:not(:disabled) {
+    transform: translate3d(0, calc(var(--btn-scroll-shift, 0px) - 2px), 0);
+  }
+
+  .btn-parallax:hover:not(:disabled)::after {
+    opacity: 1;
+  }
+
+  .btn-parallax:hover:not(:disabled) .btn-parallax-icon {
+    transform: translate3d(2px, -1px, 0) scale(1.06);
+  }
+}
+
+.btn-parallax:active:not(:disabled) {
+  transform: translate3d(0, var(--btn-scroll-shift, 0px), 0) scale(0.955);
+  transition-duration: 70ms;
+}
+
+.btn-parallax-icon {
+  transition: transform 180ms var(--cx-spring);
+}
+
+@keyframes cx-msg-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.cx-msg-enter {
+  animation: cx-msg-in 260ms var(--cx-ease) both;
+}
+
+/* Subtle Architectural Checker Accent */
+.cx-legal {
+  position: relative;
+  border-left: 3px solid var(--cx-yellow);
+  transition: transform 200ms var(--cx-ease), border-color 200ms ease;
+}
+
+.cx-legal:hover {
+  transform: translateX(3px);
+}
+
+/* Precision Footer Link Sweep & Ambient Glow */
+.cx-footer-link {
+  position: relative;
+  transition: transform 180ms var(--cx-ease), color 180ms ease;
+}
+
+.cx-footer-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 9px;
+  width: 100%;
+  height: 1.5px;
+  background-color: var(--cx-yellow);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 220ms var(--cx-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cx-footer-link:hover {
+    transform: translateX(4px);
+    color: #ffffff;
+  }
+
+  .cx-footer-link:hover::after {
+    transform: scaleX(1);
+  }
+}
+
+.cx-nudge-ne {
+  transition: transform 180ms var(--cx-spring);
+}
+
+.cx-footer-link:hover .cx-nudge-ne {
+  transform: translate3d(2.5px, -2.5px, 0);
+}
+
+.cx-footer-glow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 280ms ease;
+  background: radial-gradient(540px circle at var(--fx, 50%) var(--fy, 35%),
+      rgba(255, 184, 0, 0.065),
+      transparent 68%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cx-footer-glow:hover::before {
+    opacity: 1;
+  }
+}
+
+@keyframes cx-beacon-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+
+  70% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.cx-beacon-ring {
+  animation: cx-beacon-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .cx-taxi-drive,
+  .cx-taxi-body,
+  .cx-wheel-spin,
+  .cx-caret,
+  .cx-stamp,
+  .cx-line-inner,
+  .cx-slide-3d,
+  .cx-beacon-ring {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .cx-reveal,
+  .cx-zoom-3d {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .cx-spotlight::after,
+  .cx-footer-glow::before {
+    display: none !important;
+  }
+
+  .cx-toast-enter,
+  .cx-toast-exit,
+  .cx-draw-check,
+  .cx-msg-enter {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+
+  .cx-chat-parallax-glow,
+  .cx-chat-parallax-grid,
+  .btn-parallax,
+  .btn-parallax-icon,
+  .cx-btn,
+  .cx-nudge-right,
+  .cx-nudge-ne,
+  .cx-footer-link,
+  .cx-footer-link::after,
+  .cx-legal {
+    transition: none !important;
+    transform: none !important;
+  }
+}

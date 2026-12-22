@@ -5,12 +5,20 @@ import fs from 'fs';
 import path from 'path';
 import { config } from '../../config/env';
 import { revokeUserTokensBefore } from '../../utils/jwt';
+import { normalizePhoneE164 } from '../sms/sms.service';
 
 const PII_ENC_PREFIX = 'enc:v1:';
 
 function getPiiKey(): Buffer {
   const seed = config.piiEncryptionKey || config.jwtSecret;
   return crypto.createHash('sha256').update(`${seed}:bantai-pii-aes-256-gcm-v1`).digest();
+}
+
+export function computePhoneHash(phone?: string): string | undefined {
+  if (!phone || !phone.trim()) return undefined;
+  const normalized = normalizePhoneE164(phone) || phone.trim().replace(/[\s()-]/g, '');
+  if (!normalized) return undefined;
+  return crypto.createHmac('sha256', getPiiKey()).update(`phone:${normalized}`).digest('hex');
 }
 
 function encryptPii(plaintext?: string): string | undefined {
@@ -51,6 +59,8 @@ export class MongoUserService {
   private users: Map<string, MongoUser> = new Map();
   private emailIndex: Map<string, string> = new Map();
   private usernameIndex: Map<string, string> = new Map();
+  private phoneHashIndex: Map<string, string> = new Map();
+  private mfaOperationLocks: Map<string, Promise<unknown>> = new Map();
   private storageFile: string;
   private writeCounter = 0;
 
@@ -89,7 +99,8 @@ export class MongoUserService {
           await Promise.all([
             col.createIndex({ userId: 1 }, { unique: true }),
             col.createIndex({ email: 1 }, { unique: true }),
-            col.createIndex({ username: 1 }, { unique: true })
+            col.createIndex({ username: 1 }, { unique: true }),
+            col.createIndex({ phoneHash: 1 }, { unique: true, sparse: true })
           ]);
           this.mongoClient = client;
           this.mongoCollection = col;
@@ -119,6 +130,11 @@ export class MongoUserService {
           this.emailIndex.set(user.email.toLowerCase(), user.userId);
           if (user.username) {
             this.usernameIndex.set(user.username.toLowerCase(), user.userId);
+          }
+          const existingHash = user.phoneHash || (user.phone ? computePhoneHash(decryptPii(user.phone)) : undefined);
+          if (existingHash) {
+            user.phoneHash = existingHash;
+            this.phoneHashIndex.set(existingHash, user.userId);
           }
         }
       }
@@ -158,9 +174,11 @@ export class MongoUserService {
   }
 
   private serializeForStorage(user: MongoUser): MongoUser {
+    const plainPhone = user.phone ? decryptPii(user.phone) || user.phone : undefined;
+    const phoneHash = user.phoneHash || computePhoneHash(plainPhone);
     return {
       ...user,
-      ...(user.phone !== undefined ? { phone: encryptPii(user.phone) } : {}),
+      ...(plainPhone !== undefined ? { phone: encryptPii(plainPhone), phoneHash } : {}),
       ...(user.address !== undefined ? { address: encryptPii(user.address) } : {})
     };
   }
@@ -177,10 +195,18 @@ export class MongoUserService {
 
   private async saveUserRecord(user: MongoUser): Promise<void> {
     const stored = this.serializeForStorage(user);
+    for (const [hashKey, ownerId] of this.phoneHashIndex.entries()) {
+      if (ownerId === stored.userId && hashKey !== stored.phoneHash) {
+        this.phoneHashIndex.delete(hashKey);
+      }
+    }
     this.users.set(stored.userId, stored);
     this.emailIndex.set(stored.email.toLowerCase(), stored.userId);
     if (stored.username) {
       this.usernameIndex.set(stored.username.toLowerCase(), stored.userId);
+    }
+    if (stored.phoneHash) {
+      this.phoneHashIndex.set(stored.phoneHash, stored.userId);
     }
     const col = await this.getLiveCollection();
     if (col) {
@@ -201,9 +227,15 @@ export class MongoUserService {
     if (await this.findByUsername(usernameKey)) {
       throw new Error(`Username '${user.username}' is already taken.`);
     }
+    const normalizedPhone = user.phone ? (normalizePhoneE164(user.phone) || user.phone.trim()) : undefined;
+    const phoneHash = computePhoneHash(normalizedPhone);
+    if (phoneHash && (await this.findByPhone(normalizedPhone!))) {
+      throw new Error('Phone number is already associated with an account.');
+    }
 
     const persistedUser: MongoUser = {
       ...user,
+      ...(normalizedPhone ? { phone: normalizedPhone, phoneHash } : {}),
       email: emailKey,
       username: usernameKey,
       tokenVersion: user.tokenVersion ?? 0,
@@ -250,6 +282,20 @@ export class MongoUserService {
     return found ? this.hydrateFromStorage(found) : null;
   }
 
+  async findByPhone(phone: string): Promise<MongoUser | null> {
+    const hash = computePhoneHash(phone);
+    if (!hash) return null;
+    const col = await this.getLiveCollection();
+    if (col) {
+      const doc = await col.findOne({ phoneHash: hash });
+      return doc ? this.hydrateFromStorage(doc) : null;
+    }
+    const userId = this.phoneHashIndex.get(hash);
+    if (!userId) return null;
+    const found = this.users.get(userId);
+    return found ? this.hydrateFromStorage(found) : null;
+  }
+
   async findSafeProfileById(userId: string): Promise<SafeUserProfile | null> {
     const user = await this.findById(userId);
     if (!user) return null;
@@ -265,11 +311,51 @@ export class MongoUserService {
     if (!user) throw new Error('User not found');
 
     if (updates.name !== undefined) user.name = updates.name.trim();
-    if (updates.phone !== undefined) user.phone = updates.phone.trim() || undefined;
+    if (updates.phone !== undefined) {
+      const rawPhone = updates.phone.trim();
+      if (!rawPhone) {
+        delete user.phone;
+        delete user.phoneHash;
+        user.phoneVerified = false;
+      } else {
+        const normalized = normalizePhoneE164(rawPhone) || rawPhone.replace(/[\s()-]/g, '');
+        const nextHash = computePhoneHash(normalized);
+        if (nextHash) {
+          const existing = await this.findByPhone(normalized);
+          if (existing && existing.userId !== userId) {
+            throw new Error('Phone number is already associated with another account');
+          }
+        }
+        if (user.phoneHash !== nextHash) {
+          user.phoneVerified = false;
+        }
+        user.phone = normalized;
+        user.phoneHash = nextHash;
+      }
+    }
     if (updates.sex !== undefined) user.sex = updates.sex;
     if (updates.address !== undefined) user.address = updates.address.trim() || undefined;
     user.updatedAt = new Date().toISOString();
 
+    await this.saveUserRecord(user);
+    return this.toSafeProfile(user);
+  }
+
+  async linkVerifiedPhone(userId: string, normalizedE164: string): Promise<SafeUserProfile> {
+    const user = await this.findById(userId);
+    if (!user) throw new Error('User not found');
+    const phoneHash = computePhoneHash(normalizedE164);
+    if (!phoneHash) throw new Error('Invalid phone number');
+    const existing = await this.findByPhone(normalizedE164);
+    if (existing && existing.userId !== userId) {
+      throw new Error('Phone number is already linked to another account');
+    }
+    const now = new Date().toISOString();
+    user.phone = normalizedE164;
+    user.phoneHash = phoneHash;
+    user.phoneVerified = true;
+    user.lastLoginAt = now;
+    user.updatedAt = now;
     await this.saveUserRecord(user);
     return this.toSafeProfile(user);
   }
@@ -349,6 +435,9 @@ export class MongoUserService {
     if (user.username) {
       this.usernameIndex.delete(user.username.toLowerCase());
     }
+    if (user.phoneHash) {
+      this.phoneHashIndex.delete(user.phoneHash);
+    }
     this.users.delete(userId);
 
     const col = await this.getLiveCollection();
@@ -383,22 +472,51 @@ export class MongoUserService {
     return this.toSafeProfile(user);
   }
 
-  async recordTotpStepUsed(userId: string, step: number): Promise<void> {
-    const user = await this.findById(userId);
-    if (!user) return;
-    user.mfaLastUsedStep = step;
-    await this.saveUserRecord(user);
+  private withMfaLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.mfaOperationLocks.get(userId) || Promise.resolve();
+    const run = prev.then(fn, fn);
+    const cleanup = run.then(() => undefined, () => undefined);
+    this.mfaOperationLocks.set(userId, cleanup);
+    return run;
+  }
+
+  async recordTotpStepUsed(userId: string, step: number): Promise<boolean> {
+    return this.withMfaLock(userId, async () => {
+      const col = await this.getLiveCollection();
+      if (col) {
+        const updateRes = await col.updateOne(
+          {
+            userId,
+            $or: [{ mfaLastUsedStep: { $lt: step } }, { mfaLastUsedStep: { $exists: false } }]
+          },
+          { $set: { mfaLastUsedStep: step, updatedAt: new Date().toISOString() } }
+        );
+        return updateRes.modifiedCount > 0;
+      }
+
+      const user = await this.findById(userId);
+      if (!user) return false;
+      if (user.mfaLastUsedStep !== undefined && step <= user.mfaLastUsedStep) {
+        return false;
+      }
+      user.mfaLastUsedStep = step;
+      user.updatedAt = new Date().toISOString();
+      await this.saveUserRecord(user);
+      return true;
+    });
   }
 
   async consumeRecoveryCode(userId: string, codeHash: string): Promise<boolean> {
-    const user = await this.findById(userId);
-    if (!user || !user.mfaRecoveryCodeHashes) return false;
-    const idx = user.mfaRecoveryCodeHashes.indexOf(codeHash);
-    if (idx === -1) return false;
-    user.mfaRecoveryCodeHashes.splice(idx, 1);
-    user.updatedAt = new Date().toISOString();
-    await this.saveUserRecord(user);
-    return true;
+    return this.withMfaLock(userId, async () => {
+      const user = await this.findById(userId);
+      if (!user || !user.mfaRecoveryCodeHashes) return false;
+      const idx = user.mfaRecoveryCodeHashes.indexOf(codeHash);
+      if (idx === -1) return false;
+      user.mfaRecoveryCodeHashes.splice(idx, 1);
+      user.updatedAt = new Date().toISOString();
+      await this.saveUserRecord(user);
+      return true;
+    });
   }
 
   async disableMfa(userId: string): Promise<SafeUserProfile> {
@@ -462,7 +580,7 @@ export class MongoUserService {
 
   async close(): Promise<void> {
     if (this.mongoClient) {
-      await this.mongoClient.close().catch(() => {});
+      await this.mongoClient.close().catch(() => { });
       this.mongoClient = null;
       this.mongoCollection = null;
     }
@@ -470,8 +588,10 @@ export class MongoUserService {
 
   private toSafeProfile(user: MongoUser): SafeUserProfile {
     const hydrated = this.hydrateFromStorage(user);
-    const safe = { ...hydrated };
+    const hasPassword = Boolean(hydrated.passwordHash);
+    const safe: MongoUser & { hasPassword?: boolean } = { ...hydrated, hasPassword };
     delete safe.passwordHash;
+    delete safe.phoneHash;
     delete safe.tokenVersion;
     delete safe.mfaSecret;
     delete safe.mfaPendingSecret;

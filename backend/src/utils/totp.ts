@@ -82,7 +82,6 @@ export function verifyTotpToken(
   for (let delta = -windowSteps; delta <= windowSteps; delta++) {
     const step = currentStep + delta;
     if (step < 0) continue;
-    // Replay protection: never allow reusing a counter step already accepted
     if (lastUsedStep !== undefined && step <= lastUsedStep) continue;
 
     const expected = generateTotpToken(secretBase32, step);

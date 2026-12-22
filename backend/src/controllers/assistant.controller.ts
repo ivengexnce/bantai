@@ -27,7 +27,6 @@ import {
 } from '@bantai/shared';
 
 export class AssistantController {
-  // --- TASKS ---
   async getTasks(req: AuthenticatedRequest, res: Response) {
     try {
       const tasks = await firebaseFirestoreService.getTasks(req.user!.userId);
@@ -97,7 +96,6 @@ export class AssistantController {
     }
   }
 
-  // --- REMINDERS ---
   async getReminders(req: AuthenticatedRequest, res: Response) {
     try {
       const rems = await firebaseFirestoreService.getReminders(req.user!.userId);
@@ -145,7 +143,6 @@ export class AssistantController {
     }
   }
 
-  // --- CALENDAR EVENTS ---
   async getCalendarEvents(req: AuthenticatedRequest, res: Response) {
     try {
       const events = await firebaseFirestoreService.getCalendarEvents(req.user!.userId);
@@ -187,7 +184,6 @@ export class AssistantController {
     }
   }
 
-  // --- PERSONAL MEMORY ---
   async getMemories(req: AuthenticatedRequest, res: Response) {
     try {
       const list = await firebaseFirestoreService.getMemories(req.user!.userId);
@@ -256,7 +252,6 @@ export class AssistantController {
     }
   }
 
-  // --- KNOWLEDGE BASE & RAG ---
   async getKnowledgeDocs(req: AuthenticatedRequest, res: Response) {
     try {
       const docs = await firebaseFirestoreService.getKnowledgeDocs(req.user!.userId);
@@ -337,7 +332,6 @@ export class AssistantController {
     }
   }
 
-  // --- AGENTIC EXECUTION ---
   async listAgentPlans(req: AuthenticatedRequest, res: Response) {
     try {
       const plans = await agentPlannerService.listPlans(req.user!.userId);

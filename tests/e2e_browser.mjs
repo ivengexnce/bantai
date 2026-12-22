@@ -28,7 +28,6 @@ async function waitForHttp(url, timeoutMs = 25000) {
       const res = await fetch(url);
       if (res.status < 500) return res;
     } catch {
-      // retry
     }
     await sleep(300);
   }
@@ -174,8 +173,14 @@ async function run() {
     backendProc.stderr?.on('data', d => backendLogs.push(String(d)));
     procs.push(backendProc);
 
-    await waitForHttp(`http://127.0.0.1:${BACKEND_PORT}/api/health`);
-    console.log(`[PASS] Production backend online on :${BACKEND_PORT}`);
+    const apiHealthRes = await waitForHttp(`http://127.0.0.1:${BACKEND_PORT}/api/health`);
+    const apiCsp = apiHealthRes.headers.get('content-security-policy') || '';
+    const apiXfo = apiHealthRes.headers.get('x-frame-options') || '';
+    const apiNosniff = apiHealthRes.headers.get('x-content-type-options') || '';
+    if (!apiCsp.includes("frame-ancestors 'none'") || !apiCsp.includes("object-src 'none'") || apiXfo !== 'DENY' || apiNosniff !== 'nosniff') {
+      throw new Error(`Missing backend security headers: csp=${apiCsp} xfo=${apiXfo} nosniff=${apiNosniff}`);
+    }
+    console.log(`[PASS] Production backend online on :${BACKEND_PORT} with CSP, X-Frame-Options: DENY, and nosniff`);
 
     const webLogs = [];
     const webProc = spawn(
@@ -205,7 +210,7 @@ async function run() {
     const csp = webRes.headers.get('content-security-policy') || '';
     const xfo = webRes.headers.get('x-frame-options') || '';
     const nosniff = webRes.headers.get('x-content-type-options') || '';
-    if (!csp.includes("frame-ancestors 'none'") || xfo !== 'DENY' || nosniff !== 'nosniff') {
+    if (!csp.includes("frame-ancestors 'none'") || !csp.includes("object-src 'none'") || xfo !== 'DENY' || nosniff !== 'nosniff') {
       throw new Error(`Missing web security headers: csp=${csp} xfo=${xfo} nosniff=${nosniff}`);
     }
     console.log('[PASS] Next.js production security headers verified (CSP, X-Frame-Options: DENY, nosniff)');
@@ -241,24 +246,27 @@ async function run() {
       mobile: false
     });
 
-    // 1. Verify AuthScreen renders (NO unauthenticated auto-signup)
     await waitForSelectorText(
       cdp,
-      "document.body.innerText.includes('Create Account') && document.body.innerText.includes('Sign In')",
-      'AuthScreen rendered'
+      "document.querySelector('a[href=\"/signup\"]') !== null && document.querySelector('a[href=\"/login\"]') !== null",
+      'LandingPage rendered'
     );
     const usersFile = path.join(tempDataDir, 'mongo_users_store.json');
     if (fs.existsSync(usersFile) && JSON.parse(fs.readFileSync(usersFile, 'utf8')).length > 0) {
       throw new Error('Auto-signup regression: user created without authentication!');
     }
-    console.log('[PASS] AuthScreen rendered on unauthenticated visit with zero auto-signup accounts');
+    console.log('[PASS] LandingPage rendered on unauthenticated visit with zero auto-signup accounts');
 
-    // 2. Sign up via UI
     await cdp.evalJs(`(() => {
-      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Create Account');
-      btn.click();
+      const link = document.querySelector('a[href="/signup"]');
+      if (!link) throw new Error('Signup CTA link not found on LandingPage');
+      link.click();
     })()`);
-    await sleep(150);
+    await waitForSelectorText(
+      cdp,
+      "document.getElementById('auth-name') !== null && document.getElementById('auth-username') !== null",
+      'Dedicated /signup page rendered'
+    );
 
     const unique = 'e2e_' + Date.now();
     await cdp.evalJs(`(() => {
@@ -397,8 +405,8 @@ async function run() {
     })()`);
     await waitForSelectorText(
       cdp,
-      "document.querySelector('[data-testid=\"mfa-setup-secret\"]') !== null",
-      'MFA setup Base32 secret displayed'
+      "document.querySelector('[data-testid=\"mfa-setup-secret\"]') !== null && (document.querySelector('svg[aria-label=\"Scan QR code with authenticator app\"] path')?.getAttribute('d')?.length || 0) > 20",
+      'MFA setup Base32 secret & offline SVG QR code displayed'
     );
     console.log('[PASS] SettingsView MFA setup, strict opt-in default=false, and persistence verified');
 
@@ -423,19 +431,19 @@ async function run() {
       console.log(`[PASS] Responsive layout ${name} (${w}x${h}) has zero horizontal overflow`);
     }
 
-    // 7. Sign out via UI and verify AuthScreen returns + token cleared
+    // 7. Sign out via UI and verify LandingPage returns + token cleared
     await cdp.evalJs(`document.querySelector('button[aria-label="User Profile"]').click()`);
-    await waitForSelectorText(cdp, "document.body.innerText.includes('Reset Session')", 'Profile menu open');
+    await waitForSelectorText(cdp, "document.body.innerText.includes('Sign Out')", 'Profile menu open');
     await cdp.evalJs(`(() => {
-      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Reset Session'));
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Sign Out'));
       btn.click();
     })()`);
     await waitForSelectorText(
       cdp,
-      "document.body.innerText.includes('Sign In') && localStorage.getItem('bantai_token') === null",
-      'Signed out to AuthScreen'
+      "document.querySelector('a[href=\"/signup\"]') !== null && document.querySelector('a[href=\"/login\"]') !== null && localStorage.getItem('bantai_token') === null",
+      'Signed out to LandingPage'
     );
-    console.log('[PASS] UI Logout revoked token and returned to AuthScreen cleanly');
+    console.log('[PASS] UI Logout revoked token and returned to LandingPage cleanly');
 
     if (cdp.consoleErrors.length > 0) {
       throw new Error(`Console errors detected: ${cdp.consoleErrors.join('; ')}`);

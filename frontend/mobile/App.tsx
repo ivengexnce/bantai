@@ -8,7 +8,8 @@ import {
   ScrollView,
   SafeAreaView,
   Animated,
-  Alert
+  Alert,
+  Image
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -55,18 +56,19 @@ export default function App() {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<MobileUserProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'phone'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
+  const [authPhone, setAuthPhone] = useState('');
+  const [phoneChallengeId, setPhoneChallengeId] = useState<string | null>(null);
+  const [phoneOtpCode, setPhoneOtpCode] = useState('');
 
-  // MFA challenge state
   const [mfaChallengeToken, setMfaChallengeToken] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
   const [submittingAuth, setSubmittingAuth] = useState(false);
 
-  // App state
   const [activeTab, setActiveTab] = useState<ActiveTab>('chat');
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<MobileChatMessage[]>([]);
@@ -209,6 +211,54 @@ export default function App() {
       await hydrateSession();
     } catch (err) {
       Alert.alert('Signup Failed', (err as Error).message);
+    } finally {
+      setSubmittingAuth(false);
+    }
+  };
+
+  const handleSendMobileOtp = async () => {
+    if (!authPhone.trim()) {
+      Alert.alert('Validation', 'Enter phone number with country code (e.g. +919876543210).');
+      return;
+    }
+    setSubmittingAuth(true);
+    try {
+      const sent = await MobileApi.sendPhoneOtp(authPhone.trim());
+      setPhoneChallengeId(sent.challengeId);
+      setPhoneOtpCode('');
+      Alert.alert('OTP Sent', `6-digit verification code sent to ${sent.maskedPhone}.`);
+    } catch (err) {
+      Alert.alert('OTP Failed', (err as Error).message);
+    } finally {
+      setSubmittingAuth(false);
+    }
+  };
+
+  const handleVerifyMobileOtp = async () => {
+    if (!phoneChallengeId || !/^\d{6}$/.test(phoneOtpCode.trim())) {
+      Alert.alert('OTP Code', 'Enter the 6-digit verification code.');
+      return;
+    }
+    setSubmittingAuth(true);
+    try {
+      const res = await MobileApi.verifyPhoneOtp({
+        challengeId: phoneChallengeId,
+        phone: authPhone.trim(),
+        code: phoneOtpCode.trim(),
+        ...(name.trim().length >= 2 ? { name: name.trim() } : {})
+      });
+      if (res.mfaRequired && res.mfaChallengeToken) {
+        setMfaChallengeToken(res.mfaChallengeToken);
+        return;
+      }
+      if (res.token) {
+        setPhoneChallengeId(null);
+        setPhoneOtpCode('');
+        setToken(res.token);
+        await hydrateSession();
+      }
+    } catch (err) {
+      Alert.alert('Verification Failed', (err as Error).message);
     } finally {
       setSubmittingAuth(false);
     }
@@ -395,6 +445,14 @@ export default function App() {
       <SafeAreaView style={styles.authContainer}>
         <StatusBar style="light" />
         <View style={styles.card}>
+          <View style={styles.brandLogoWrap}>
+            <Image
+              source={require('./assets/logo.png')}
+              style={styles.brandLogoImg}
+              resizeMode="contain"
+              accessibilityLabel="BANTAI brand logo"
+            />
+          </View>
           <Text style={styles.logoTitle}>BANTAI AI</Text>
           <Text style={styles.logoSubtitle}>Apna Model. Apna Dimaag.</Text>
 
@@ -427,6 +485,57 @@ export default function App() {
                 }}
               >
                 <Text style={styles.switchText}>Back to login</Text>
+              </TouchableOpacity>
+            </>
+          ) : authMode === 'phone' ? (
+            <>
+              <TextInput
+                style={styles.input}
+                placeholder="Phone (+91 9876543210)"
+                placeholderTextColor="#64748b"
+                value={authPhone}
+                editable={!phoneChallengeId}
+                onChangeText={setAuthPhone}
+                keyboardType="phone-pad"
+              />
+              {!phoneChallengeId ? (
+                <TextInput
+                  style={styles.input}
+                  placeholder="Full Name (optional for new users)"
+                  placeholderTextColor="#64748b"
+                  value={name}
+                  onChangeText={setName}
+                />
+              ) : (
+                <TextInput
+                  style={styles.input}
+                  placeholder="6-digit OTP code"
+                  placeholderTextColor="#64748b"
+                  value={phoneOtpCode}
+                  onChangeText={t => setPhoneOtpCode(t.replace(/\D/g, '').slice(0, 6))}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                />
+              )}
+
+              <TouchableOpacity
+                style={styles.primaryBtn}
+                disabled={submittingAuth}
+                onPress={phoneChallengeId ? handleVerifyMobileOtp : handleSendMobileOtp}
+              >
+                <Text style={styles.primaryBtnText}>
+                  {submittingAuth ? 'Please wait...' : phoneChallengeId ? 'Verify OTP & Sign In' : 'Send OTP'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => {
+                  setAuthMode('login');
+                  setPhoneChallengeId(null);
+                  setPhoneOtpCode('');
+                }}
+              >
+                <Text style={styles.switchText}>Back to Email Sign In</Text>
               </TouchableOpacity>
             </>
           ) : (
@@ -484,6 +593,18 @@ export default function App() {
                 </Text>
               </TouchableOpacity>
 
+              <TouchableOpacity
+                onPress={() => {
+                  setAuthMode('phone');
+                  setPhoneChallengeId(null);
+                  setPhoneOtpCode('');
+                }}
+              >
+                <Text style={[styles.switchText, { marginTop: 8, color: '#ffd166' }]}>
+                  Sign In with Phone OTP
+                </Text>
+              </TouchableOpacity>
+
               <View style={{ marginTop: 18, borderTopWidth: 1, borderTopColor: '#1e293b', paddingTop: 12 }}>
                 <Text style={styles.headerSub}>Home Workstation API URL ({runtimeBadge}):</Text>
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
@@ -526,11 +647,19 @@ export default function App() {
       <StatusBar style="light" />
       {/* Header */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.headerTitle}>BANTAI</Text>
-          <Text style={styles.headerSub}>
-            {selectedModel.toUpperCase()} · {personalityMode} · {runtimeBadge}
-          </Text>
+        <View style={styles.headerBrandRow}>
+          <Image
+            source={require('./assets/logo-mark.png')}
+            style={styles.headerLogoMark}
+            resizeMode="contain"
+            accessibilityLabel="BANTAI brand logo"
+          />
+          <View>
+            <Text style={styles.headerTitle}>BANTAI</Text>
+            <Text style={styles.headerSub}>
+              {selectedModel.toUpperCase()} · {personalityMode} · {runtimeBadge}
+            </Text>
+          </View>
         </View>
         <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
           <Text style={styles.logoutText}>Sign Out</Text>
@@ -829,6 +958,20 @@ const styles = StyleSheet.create({
   autoRoad: { width: 140, height: 2, backgroundColor: '#f0b23255', marginTop: 3, borderRadius: 1 },
   authContainer: { flex: 1, backgroundColor: '#0a0a0f', justifyContent: 'center', padding: 20 },
   card: { backgroundColor: '#11121a', borderRadius: 16, padding: 24, borderWidth: 1, borderColor: '#f4f1ea18' },
+  brandLogoWrap: {
+    alignSelf: 'center',
+    width: 72,
+    height: 72,
+    borderRadius: 14,
+    backgroundColor: '#ffffff',
+    borderWidth: 2,
+    borderColor: '#f0b232',
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10
+  },
+  brandLogoImg: { width: '100%', height: '100%' },
   logoTitle: { color: '#f4f1ea', fontSize: 26, fontWeight: '800', textAlign: 'center' },
   logoSubtitle: { color: '#f0b232', fontSize: 12, textAlign: 'center', marginBottom: 20 },
   infoBanner: { color: '#ebe7de', fontSize: 13, marginBottom: 12, textAlign: 'center' },
@@ -853,6 +996,15 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#1e293b'
+  },
+  headerBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerLogoMark: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#f0b232'
   },
   headerTitle: { color: '#ffffff', fontSize: 18, fontWeight: '800' },
   headerSub: { color: '#94a3b8', fontSize: 11, marginTop: 2 },

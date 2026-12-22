@@ -24,6 +24,7 @@ Zero OpenAI. Zero Anthropic. Zero Gemini. Seedha apna model.
 
 ## Documentation Index
 
+- [Design System & UX Architecture (`DESIGN.md`)](DESIGN.md)
 - [System Architecture](docs/ARCHITECTURE.md)
 - [AI Models & Inference](docs/AI_MODELS_AND_INFERENCE.md)
 - [REST API Reference](docs/API_REFERENCE.md)
@@ -53,7 +54,7 @@ BANTAI runs two locally calibrated Ollama models built from Apache 2.0 `qwen2.5`
 ## Streamlined UI & Minimal Bundle (`frontend/web` & `frontend/mobile`)
 
 ### Web Console (`@bantai/web`)
-Built with Next.js 14 App Router and Tailwind CSS in a unified **Kaali-Peeli Midnight** (`#0a0a0f` + `#f0b232`) design system without heavy client animation libraries (`/` builds to **`27.8 kB` route / `115 kB` First Load JS**):
+Built with Next.js 14 App Router and Tailwind CSS in a unified **Bambai Broadsheet & Mechanical Kaali-Peeli** (`#0a0a09` Carbon / `#f4efe4` Newsprint + `#ffb800` Marigold + `#2b3cff` Cobalt) design system (see [DESIGN.md](DESIGN.md)) without heavy client animation libraries (`/` builds to **`33 kB` route / `139 kB` First Load JS**):
 
 - **Left Navigation Rail (`GlassIrisNavRail`) & Top Bar (`GlassIrisTopBar`):** Compact navigation with live model selector (`BANTAI Lite` / `BANTAI Pro`), runtime health badge, and 4-mode personality switcher (`Balanced`, `Professional`, `Developer`, `Academic`).
 - **3 Core Views** (`WorkspaceView` and `SettingsView` lazy-loaded with `next/dynamic`):

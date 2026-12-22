@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp, AppView } from '../../context/AppContext';
 import { api } from '../../lib/api';
 import { AutoEmblem } from '../auto/AutoEmblem';
@@ -40,6 +40,21 @@ export function GlassIrisNavRail() {
 
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const profileBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setHoveredItem(null);
+        if (showProfileMenu) {
+          setShowProfileMenu(false);
+          profileBtnRef.current?.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [showProfileMenu]);
 
   const handleLogoClick = async () => {
     try {
@@ -55,21 +70,21 @@ export function GlassIrisNavRail() {
   return (
     <nav
       aria-label="Sidebar Navigation"
-      className="w-14 sm:w-16 h-screen bg-[#0d0e15] border-r border-[#f4f1ea]/8 flex flex-col items-center justify-between py-4 select-none z-40 shrink-0"
+      className="order-last sm:order-first w-full h-16 sm:w-16 sm:h-screen bg-[var(--s1)] border-t-2 sm:border-t-0 sm:border-r-2 border-[var(--line)] flex flex-row sm:flex-col items-center justify-around sm:justify-between px-3 sm:px-0 py-1.5 sm:py-4 select-none z-40 shrink-0"
     >
-      <div className="flex flex-col items-center gap-6">
+      <div className="flex flex-row sm:flex-col items-center gap-2 sm:gap-6">
         <button
           type="button"
           onClick={handleLogoClick}
           aria-label="BANTAI Home"
-          className="relative group p-1.5 rounded-xl transition-all"
+          className="hidden sm:block cx-btn relative group p-1.5 rounded-xl transition-colors"
         >
-          <div className="w-10 h-10 rounded-xl bg-[#11121a] border border-[#f0b232]/40 flex items-center justify-center group-hover:border-[#f0b232] group-hover:shadow-[0_0_18px_rgba(240,178,50,0.42)] transition-all">
-            <AutoEmblem size={26} />
+          <div className="cx-emblem-hover w-10 h-10 rounded-lg bg-[#ffffff] border-2 border-[#ffc619] flex items-center justify-center overflow-hidden">
+            <AutoEmblem variant="full" size={36} alt="BANTAI brand logo" className="border-0" />
           </div>
         </button>
 
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-row sm:flex-col items-center gap-2">
           {NAV_ITEMS.map(item => {
             const isActive = activeView === item.id;
             const Icon = item.icon;
@@ -84,23 +99,23 @@ export function GlassIrisNavRail() {
                 <button
                   type="button"
                   onClick={() => setActiveView(item.id)}
+                  onFocus={() => setHoveredItem(item.id)}
+                  onBlur={() => setHoveredItem(null)}
                   aria-label={item.ariaLabel}
-                  className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all relative ${
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`group cx-btn w-11 h-11 rounded-lg flex items-center justify-center transition-colors relative ${
                     isActive
-                      ? 'bg-[#171925] text-[#f0b232] border border-[#f0b232]/45 shadow-[0_0_16px_-2px_rgba(240,178,50,0.35)]'
-                      : 'text-[#a3a8b8] hover:text-[#f4f1ea] hover:bg-[#f4f1ea]/[0.05]'
+                      ? 'bg-[#ffc619] text-[#14110f] border-2 border-[#14110f] shadow-[2px_2px_0_#14110f]'
+                      : 'text-[var(--t2)] hover:text-[var(--t)] hover:bg-[var(--s2)]'
                   }`}
                 >
-                  {isActive && (
-                    <span className="absolute -left-2.5 top-2.5 bottom-2.5 w-1 bg-[#f0b232] rounded-r-full shadow-[0_0_10px_#f0b232]" />
-                  )}
-                  <Icon size={18} />
+                  <Icon size={18} className="transition-transform duration-150 group-hover:scale-110" />
                 </button>
 
                 {hoveredItem === item.id && (
                   <div
                     role="tooltip"
-                    className="hidden sm:block absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-[#171925] text-[#f4f1ea] text-xs font-medium border border-[#f0b232]/30 pointer-events-none whitespace-nowrap shadow-xl z-50"
+                    className="animate-panel-swap hidden sm:block absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-lg bg-[#14110f] text-[#ffc619] text-xs font-bold border-2 border-[#ffc619] pointer-events-none whitespace-nowrap z-50"
                   >
                     {item.label}
                   </div>
@@ -113,19 +128,22 @@ export function GlassIrisNavRail() {
 
       <div className="relative">
         <button
+          ref={profileBtnRef}
           type="button"
           onClick={() => setShowProfileMenu(prev => !prev)}
+          aria-expanded={showProfileMenu}
+          aria-haspopup="menu"
           aria-label="User Profile"
-          className="w-10 h-10 rounded-xl bg-[#11121a] border border-[#f4f1ea]/12 flex items-center justify-center text-xs font-mono font-semibold text-[#a3a8b8] hover:text-[#f4f1ea] hover:border-[#f0b232]/50 transition-all"
+          className="w-11 h-11 rounded-lg bg-[var(--bg)] border-2 border-[var(--line)] flex items-center justify-center text-xs font-mono font-bold text-[var(--t)] hover:border-[var(--y)] transition-colors"
         >
           <User size={18} />
         </button>
 
         {showProfileMenu && (
-          <div className="absolute left-full ml-3 bottom-0 w-56 p-2 rounded-xl surface-floating z-50 text-xs font-sans space-y-1">
-            <div className="px-3 py-2 border-b border-[#f4f1ea]/8">
-              <div className="font-semibold text-[#f4f1ea] truncate">{user?.name || 'BANTAI User'}</div>
-              <div className="text-[10px] font-mono text-[#6c7388] truncate">{user?.email || 'local@bantai'}</div>
+          <div className="animate-panel-swap absolute bottom-full mb-2 right-0 sm:right-auto sm:mb-0 sm:left-full sm:ml-3 sm:bottom-0 w-60 p-2 rounded-xl surface-floating z-50 text-xs font-sans space-y-1">
+            <div className="px-3 py-2 border-b border-[var(--line)]">
+              <div className="font-bold text-[var(--t)] truncate">{user?.name || 'BANTAI User'}</div>
+              <div className="text-[11px] font-mono text-[var(--t2)] truncate">{user?.email || 'local@bantai'}</div>
             </div>
             <button
               type="button"
@@ -133,7 +151,7 @@ export function GlassIrisNavRail() {
                 setActiveView('settings');
                 setShowProfileMenu(false);
               }}
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[#a3a8b8] hover:text-[#f4f1ea] hover:bg-[#f4f1ea]/6 transition-colors"
+              className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-lg text-[var(--t)] hover:bg-[var(--s2)] font-semibold transition-colors"
             >
               <Settings size={16} />
               <span>Preferences &amp; Profile</span>
@@ -144,10 +162,10 @@ export function GlassIrisNavRail() {
                 logout();
                 setShowProfileMenu(false);
               }}
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[#fca5a5] hover:bg-[#ef4444]/15 transition-colors"
+              className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-lg text-[#ef4444] hover:bg-[#ef4444]/15 font-semibold transition-colors"
             >
               <LogOut size={16} />
-              <span>Reset Session</span>
+              <span>Sign Out</span>
             </button>
           </div>
         )}

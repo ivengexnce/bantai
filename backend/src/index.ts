@@ -30,21 +30,24 @@ if (config.trustProxy !== 'false') {
   );
 }
 
-// --- Security Headers (Helmet) ---
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'none'"],
       frameAncestors: ["'none'"],
-      baseUri: ["'none'"]
+      baseUri: ["'none'"],
+      objectSrc: ["'none'"],
+      formAction: ["'none'"]
     }
   },
+  frameguard: { action: 'deny' },
+  noSniff: true,
   crossOriginEmbedderPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
   referrerPolicy: { policy: 'no-referrer' },
   hsts: config.nodeEnv === 'production' ? { maxAge: 31536000, includeSubDomains: true } : false
 }));
 
-// --- CORS: strict exact-origin allowlist ---
 app.use(cors({
   origin: (origin, callback) => {
     if (!origin) {
@@ -62,17 +65,14 @@ app.use(cors({
   credentials: true
 }));
 
-// --- Global Rate Limiting ---
 app.use('/api', generalRateLimiter);
 
-// Export individual limiters for route-level use
 export { authRateLimiter };
 
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(rejectUnsafePayloadKeys);
 
-// Root landing
 app.get('/', (_req, res) => {
   res.json({
     status: 'online',
@@ -81,7 +81,6 @@ app.get('/', (_req, res) => {
   });
 });
 
-// Health Check
 app.get('/api/health', async (_req, res) => {
   const backendStatus = await inferenceService.checkLocalBackendStatus();
   res.json({
@@ -93,13 +92,18 @@ app.get('/api/health', async (_req, res) => {
   });
 });
 
-// Mount Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/assistant', assistantRoutes);
 app.use('/api/learning', learningRoutes);
 
-// Global Error Handler (sanitized for production)
+app.use((_req, res) => {
+  res.status(404).json({
+    success: false,
+    error: 'Route not found'
+  });
+});
+
 app.use((err: Error & { status?: number; type?: string }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   if (err instanceof CorsOriginError || err.status === 403) {
     return res.status(403).json({ success: false, error: 'Forbidden: Cross-origin request denied.' });
@@ -117,11 +121,10 @@ app.use((err: Error & { status?: number; type?: string }, _req: express.Request,
   });
 });
 
-// Start listening if run directly
 if (process.env.NODE_ENV !== 'test') {
-  app.listen(config.port, () => {
+  app.listen(config.port, config.host, () => {
     console.log(`====================================================`);
-    console.log(`  BANTAI API Server running on port ${config.port}`);
+    console.log(`  BANTAI API Server listening on ${config.host}:${config.port}`);
     console.log(`  Tagline: Apna Model. Apna Dimaag. Apna AI.`);
     console.log(`  Inference Provider: ${config.inferenceProvider}`);
     console.log(`  Strict Data Separation: Active (Mongo=Users, Firebase=Chat)`);

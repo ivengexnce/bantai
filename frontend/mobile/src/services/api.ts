@@ -2,7 +2,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-// Configurable public / Home Workstation API URL; defaults to emulator loopback in dev.
 export const DEFAULT_API_BASE =
   process.env.EXPO_PUBLIC_API_URL ||
   (Platform.OS === 'android' ? 'http://10.0.2.2:4000/api' : 'http://localhost:4000/api');
@@ -68,7 +67,6 @@ export class MobileApi {
         runtimeApiBase = saved.trim().replace(/\/+$/, '');
       }
     } catch {
-      // ignore storage errors
     }
     return runtimeApiBase;
   }
@@ -180,6 +178,39 @@ export class MobileApi {
     const data = await this.request('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password })
+    });
+    if (data.token) {
+      await this.setToken(data.token);
+    }
+    return data;
+  }
+
+  static async sendPhoneOtp(phone: string): Promise<{
+    challengeId: string;
+    maskedPhone: string;
+    expiresInSeconds: number;
+    deliveryTransport: string;
+  }> {
+    return await this.request('/auth/phone/send-otp', {
+      method: 'POST',
+      body: JSON.stringify({ phone })
+    });
+  }
+
+  static async verifyPhoneOtp(payload: {
+    challengeId: string;
+    phone: string;
+    code: string;
+    name?: string;
+  }): Promise<{
+    user?: MobileUserProfile;
+    token?: string;
+    mfaRequired?: boolean;
+    mfaChallengeToken?: string;
+  }> {
+    const data = await this.request('/auth/phone/verify-otp', {
+      method: 'POST',
+      body: JSON.stringify(payload)
     });
     if (data.token) {
       await this.setToken(data.token);

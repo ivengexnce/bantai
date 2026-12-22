@@ -237,15 +237,23 @@ export class InferenceService {
     return await this.streamFromLocalEngine(params, formattedMessages, onChunk);
   }
 
+  private hasToolIntent(messages: Array<{ role: string; content: string }>): boolean {
+    const lastUser = [...messages].reverse().find(m => m.role === 'user')?.content || '';
+    return /\b(calculat|compute|math|sqrt|run|execute|eval|task|todo|remind|alarm|schedule|calendar|event|meeting|email|mail|draft|send|remember|memory|save|note|search|lookup|doc|file|weather|time|date)\b|[\d\s]+[+\-*/^%][\d\s]+/i.test(
+      lastUser
+    );
+  }
+
   private async streamFromOllama(
     modelId: string,
     messages: Array<{ role: string; content: string }>,
     params: ChatInferenceParams,
     onChunk: (chunk: ChatStreamChunk) => void
   ): Promise<string> {
-    const tools = params.userId && params.enableTools !== false
-      ? toolRegistryService.getOllamaToolsSchema()
-      : undefined;
+    const tools =
+      params.userId && params.enableTools !== false && this.hasToolIntent(messages)
+        ? toolRegistryService.getOllamaToolsSchema()
+        : undefined;
 
     onChunk({ type: 'thought', content: '', runtimeProvider: 'ollama', fallbackActive: false });
 
@@ -264,9 +272,12 @@ export class InferenceService {
             messages: passMessages,
             ...(allowTools && tools ? { tools } : {}),
             stream: true,
+            keep_alive: '30m',
             options: {
-              temperature: params.temperature ?? 0.7,
-              top_p: 0.9
+              temperature: params.temperature ?? 0.65,
+              top_p: 0.9,
+              num_ctx: 4096,
+              num_predict: params.maxTokens ?? 1024
             }
           })
         });
@@ -441,7 +452,6 @@ export class InferenceService {
     const displayName = userName && userName !== 'current' ? userName : 'User';
     const isHinglishQuery = /\b(kya|kaise|kaisa|kaun|mera|meri|naam|bata|batao|samjhao|kyun|ya|aur|mein|hai|hoon|hu)\b/i.test(qLower);
 
-    // 1. Identity lookup
     if (
       qLower.includes('mera naam') ||
       qLower.includes('mera name') ||
@@ -513,7 +523,6 @@ export class InferenceService {
       return `### Verified Local Personal Memory Profile\n- **User Identifier:** ${displayName}\n- **Memory Storage:** User-Isolated Persistent Store\n${context ? `\n**Contextual Records:**\n${context}` : '\nNo custom memories retrieved yet.'}`;
     }
 
-    // 5. RAG & Retrieval
     if (qLower.includes('rag') || qLower.includes('retrieval augmented') || qLower.includes('vector search') || qLower.includes('embedding')) {
       if (mode === 'balanced' && isHinglishQuery) {
         return `### RAG (Retrieval-Augmented Generation) Kaise Kaam Karta Hai\n\n1. **Chunking:** Documents ko overlapping sections mein split kiya jata hai.\n2. **Hybrid Scoring:** Har chunk par keyword (BM25) aur vector similarity calculate hoti hai.\n3. **Grounding:** Top relevant passages system prompt mein inject hote hain taaki answers accurate aur verifiable rahein.`;
@@ -521,12 +530,10 @@ export class InferenceService {
       return `### Retrieval-Augmented Generation (RAG) Architecture\n\n1. **Chunking:** Documents are split into overlapping semantic passages.\n2. **Hybrid Scoring:** Combines lexical relevance with cosine similarity ($\\frac{\\vec{q} \\cdot \\vec{v}_i}{\\|\\vec{q}\\| \\|\\vec{v}_i\\|}$).\n3. **Context Injection:** Top-$k$ relevant passages are safely fenced inside untrusted-data boundaries to prevent prompt injection.`;
     }
 
-    // 6. Docker & Containers
     if (qLower.includes('docker') || qLower.includes('container') || qLower.includes('dockerfile')) {
       return `### Docker & Containerization Principles\nContainers package applications with deterministic dependencies while sharing the host kernel.\n\n\`\`\`dockerfile\nFROM node:20-alpine AS build\nWORKDIR /app\nCOPY package*.json ./\nRUN npm ci --ignore-scripts\nCOPY . .\nRUN npm run build\n\nFROM node:20-alpine AS production\nWORKDIR /app\nCOPY --from=build /app/dist ./dist\nUSER node\nEXPOSE 4000\nCMD ["node", "dist/index.js"]\n\`\`\``;
     }
 
-    // 7. QuickSort & Binary Search
     if (qLower.includes('quicksort') || qLower.includes('quick sort')) {
       if (mode === 'balanced' && isHinglishQuery) {
         return `### QuickSort (Divide-and-Conquer)\nQuickSort ek **pivot** element choose karke array ko chhoti aur badi values mein partition karta hai, aur recursively sort karta hai:\n\n\`\`\`typescript\nexport function quickSort<T>(arr: T[]): T[] {\n  if (arr.length <= 1) return arr;\n  const pivot = arr[arr.length >> 1];\n  const left = arr.filter(x => x < pivot);\n  const equal = arr.filter(x => x === pivot);\n  const right = arr.filter(x => x > pivot);\n  return [...quickSort(left), ...equal, ...quickSort(right)];\n}\n\`\`\`\n- **Average:** $O(N \\log N)$, **Worst Case:** $O(N^2)$`;
@@ -538,7 +545,6 @@ export class InferenceService {
       return `### Binary Search ($O(\\log N)$)\n\`\`\`typescript\nexport function binarySearch(arr: number[], target: number): number {\n  let low = 0;\n  let high = arr.length - 1;\n  while (low <= high) {\n    const mid = (low + high) >> 1;\n    if (arr[mid] === target) return mid;\n    if (arr[mid] < target) low = mid + 1;\n    else high = mid - 1;\n  }\n  return -1;\n}\n\`\`\``;
     }
 
-    // 8. React / TypeScript
     if (qLower.includes('useeffect') || (qLower.includes('react') && qLower.includes('hook'))) {
       return `### React \`useEffect\` Pattern\n\`\`\`tsx\nuseEffect(() => {\n  const controller = new AbortController();\n  fetch(endpoint, { signal: controller.signal })\n    .then(r => r.json())\n    .then(setState)\n    .catch(err => { if (err.name !== 'AbortError') console.error(err); });\n  return () => controller.abort();\n}, [endpoint]);\n\`\`\`\n- Empty \`[]\` runs once on mount; cleanup prevents leaks across unmounts.`;
     }
@@ -547,7 +553,6 @@ export class InferenceService {
       return `### React & TypeScript Component Pattern\n\`\`\`tsx\nimport React, { useState, useCallback } from 'react';\n\nexport const MetricsCounter: React.FC<{ title: string }> = ({ title }) => {\n  const [count, setCount] = useState(0);\n  const increment = useCallback(() => setCount(prev => prev + 1), []);\n  return (\n    <button onClick={increment} className="px-3 py-1.5 rounded bg-indigo-600 text-white text-xs">\n      {title}: {count}\n    </button>\n  );\n};\n\`\`\``;
     }
 
-    // 9. Arithmetic
     const mathMatch = qLower.match(/^(\d+(?:\.\d+)?)\s*([\+\-\*\/])\s*(\d+(?:\.\d+)?)$/);
     if (mathMatch) {
       const a = parseFloat(mathMatch[1]);

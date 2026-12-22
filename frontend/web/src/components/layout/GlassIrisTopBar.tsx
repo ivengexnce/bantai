@@ -5,6 +5,7 @@ import { useApp } from '../../context/AppContext';
 import { resolveModel, APP_MODELS } from '../../lib/models';
 import { api } from '../../lib/api';
 import { AutoEmblem } from '../auto/AutoEmblem';
+import { ThemeToggle } from './ThemeToggle';
 import { ShieldCheck, ChevronDown, Check } from 'lucide-react';
 import { PersonalityMode } from '@bantai/shared';
 
@@ -31,6 +32,7 @@ export function GlassIrisTopBar() {
   }>({ provider: 'checking', isAlive: false });
 
   const modelRef = useRef<HTMLDivElement>(null);
+  const modelTriggerRef = useRef<HTMLButtonElement>(null);
   const currentModel = resolveModel(selectedModel);
 
   useEffect(() => {
@@ -48,44 +50,54 @@ export function GlassIrisTopBar() {
         setModelOpen(false);
       }
     };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setModelOpen(false);
+        modelTriggerRef.current?.focus();
+      }
+    };
     document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleClick);
+      document.removeEventListener('keydown', handleKey);
+    };
   }, [modelOpen]);
 
   return (
-    <header className="h-13 px-3 sm:px-5 py-2 flex items-center justify-between gap-2 sm:gap-4 z-30 select-none shrink-0 bg-[#0d0e15] border-b border-[#f4f1ea]/8 relative">
-      {/* Left: BANTAI Wordmark + Lite / Pro Model Selector */}
+    <header className="px-3 sm:px-5 py-2 flex items-center justify-between gap-2 sm:gap-4 z-30 select-none shrink-0 bg-[var(--s1)] border-b-2 border-[var(--line)] relative">
       <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
         <div className="flex items-center gap-2">
-          <AutoEmblem size={20} className="hidden sm:block" />
-          <span className="font-display font-bold tracking-tight text-[#f4f1ea] text-sm">BANTAI</span>
+          <AutoEmblem size={24} className="hidden sm:inline-flex" alt="BANTAI brand logo" />
+          <span className="font-display font-black tracking-tight text-[var(--t)] text-sm">BANTAI</span>
         </div>
-        <span className="text-[#f4f1ea]/20 hidden sm:inline">/</span>
+        <span className="text-[var(--t2)] hidden sm:inline">/</span>
 
         <div ref={modelRef} className="relative">
           <button
+            ref={modelTriggerRef}
             type="button"
             onClick={() => setModelOpen(o => !o)}
             aria-haspopup="listbox"
             aria-expanded={modelOpen}
-            className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#11121a] hover:bg-[#171925] border border-[#f4f1ea]/12 text-xs transition-colors min-h-[34px]"
+            className="cx-btn flex items-center gap-2 px-2.5 py-2 rounded-lg bg-[var(--bg)] hover:bg-[var(--s2)] border border-[var(--line)] text-xs transition-colors min-h-[44px]"
           >
-            <span className="w-2 h-2 rounded-full bg-[#f0b232]" />
-            <span className="font-semibold text-[#f4f1ea]">{currentModel.name}</span>
-            <span className="hidden sm:inline font-mono text-[10px] text-[#f0b232] bg-[#f0b232]/12 px-1.5 py-0.5 rounded">
+            <span className="w-2 h-2 rounded-full bg-[#ffc619]" />
+            <span className="font-bold text-[var(--t)]">{currentModel.name}</span>
+            <span className="hidden sm:inline font-mono text-[10px] text-[#14110f] bg-[#ffc619] px-1.5 py-0.5 rounded font-bold">
               {currentModel.parameters}
             </span>
-            <ChevronDown size={14} className={`text-[#8e95aa] transition-transform ${modelOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown size={14} className={`text-[var(--t2)] transition-transform duration-200 ${modelOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {modelOpen && (
             <div
               role="listbox"
-              className="absolute left-0 top-full mt-2 w-72 p-2 rounded-xl surface-floating z-50 space-y-1"
+              className="animate-panel-swap absolute left-0 top-full mt-2 w-72 p-2 rounded-xl surface-floating z-50 space-y-1"
             >
-              <div className="px-3 py-1.5 text-[10px] font-mono uppercase tracking-wider text-[#8e95aa] border-b border-[#f4f1ea]/8 mb-1 flex justify-between">
+              <div className="px-3 py-1.5 text-[10px] font-mono uppercase tracking-wider text-[var(--t2)] border-b border-[var(--line)] mb-1 flex justify-between">
                 <span>Model Tier</span>
-                <span className={backendHealth.isAlive ? 'text-[#10b981]' : 'text-[#f0b232]'}>
+                <span className={`font-bold ${backendHealth.isAlive ? 'text-[#059669]' : 'text-[#b45309]'}`}>
                   {backendHealth.isAlive ? 'Ollama Live' : 'Offline Helper'}
                 </span>
               </div>
@@ -101,21 +113,29 @@ export function GlassIrisTopBar() {
                       setSelectedModel(m.id);
                       setModelOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs text-left transition-colors ${
+                    className={`w-full min-h-[44px] flex items-center justify-between px-3 py-2.5 rounded-lg text-xs text-left transition-colors ${
                       active
-                        ? 'bg-[#f0b232]/15 text-[#f4f1ea] border border-[#f0b232]/40'
-                        : 'text-[#a3a8b8] hover:bg-[#f4f1ea]/6 hover:text-[#f4f1ea]'
+                        ? 'bg-[#ffc619] text-[#14110f] border-2 border-[#14110f]'
+                        : 'text-[var(--t)] hover:bg-[var(--s2)] border border-transparent'
                     }`}
                   >
                     <div className="space-y-0.5 pr-2">
-                      <div className="font-semibold text-[#f4f1ea] flex items-center gap-1.5">
+                      <div className="font-bold flex items-center gap-1.5">
                         <span>{m.name}</span>
-                        <span className="font-mono text-[10px] text-[#f0b232]">({m.parameters})</span>
+                        <span
+                          className={`font-mono text-[10px] px-1 rounded ${
+                            active ? 'bg-[#14110f] text-[#ffc619]' : 'text-[var(--t2)]'
+                          }`}
+                        >
+                          ({m.parameters})
+                        </span>
                       </div>
-                      <div className="text-[11px] text-[#a3a8b8]">{m.tagline}</div>
-                      <div className="text-[10px] font-mono text-[#6c7388]">{m.ramRequirement} RAM</div>
+                      <div className={`text-[11px] ${active ? 'text-[#2d2508]' : 'text-[var(--t2)]'}`}>{m.tagline}</div>
+                      <div className={`text-[10px] font-mono ${active ? 'text-[#14110f]' : 'text-[var(--t2)]'}`}>
+                        {m.ramRequirement} RAM
+                      </div>
                     </div>
-                    {active && <Check size={16} className="text-[#f0b232] shrink-0" />}
+                    {active && <Check size={16} className="text-[#14110f] shrink-0" />}
                   </button>
                 );
               })}
@@ -124,30 +144,31 @@ export function GlassIrisTopBar() {
         </div>
       </div>
 
-      {/* Right: Engine Pill + Mode Switcher + Session Pill */}
+      {/* Right: Engine Pill + Mode Switcher + Theme + Session Pill */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         <div
-          className={`hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-full border ${
+          className={`hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-lg border-2 ${
             backendHealth.isAlive
-              ? 'bg-[#10b981]/10 border-[#10b981]/30'
-              : 'bg-[#f0b232]/12 border-[#f0b232]/35'
+              ? 'bg-[#5fe3b4] border-[#14110f] text-[#14110f]'
+              : 'bg-[#ffc619] border-[#14110f] text-[#14110f]'
           }`}
         >
-          <span
-            className={`inline-flex rounded-full h-2 w-2 ${
-              backendHealth.isAlive ? 'bg-[#10b981]' : 'bg-[#f0b232]'
-            }`}
-          />
-          <span
-            className={`text-[10px] font-mono font-semibold tracking-wider uppercase ${
-              backendHealth.isAlive ? 'text-[#10b981]' : 'text-[#f0b232]'
-            }`}
-          >
+          <span className="relative flex h-2 w-2 items-center justify-center" aria-hidden="true">
+            {backendHealth.isAlive && (
+              <span className="cx-beacon-ring absolute inline-flex h-full w-full rounded-full bg-[#047857]" />
+            )}
+            <span
+              className={`relative inline-flex rounded-full h-2 w-2 ${
+                backendHealth.isAlive ? 'bg-[#047857]' : 'bg-[#14110f]'
+              }`}
+            />
+          </span>
+          <span className="text-[10px] font-mono font-bold tracking-wider uppercase">
             {backendHealth.isAlive ? 'Ollama Live' : 'Offline Helper'}
           </span>
         </div>
 
-        <div className="hidden lg:flex items-center bg-[#11121a] p-1 rounded-full border border-[#f4f1ea]/8">
+        <div className="hidden lg:flex items-center bg-[var(--bg)] p-1 rounded-lg border-2 border-[var(--line)] gap-0.5">
           {PERSONALITIES.map(p => {
             const isActive = personalityMode === p.id;
             return (
@@ -155,10 +176,10 @@ export function GlassIrisTopBar() {
                 type="button"
                 key={p.id}
                 onClick={() => setPersonalityMode(p.id)}
-                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                className={`cx-btn min-h-[44px] px-3 py-1 rounded-md text-xs font-bold transition-colors ${
                   isActive
-                    ? 'bg-[#f0b232] text-[#0a0a0f] shadow-[0_0_12px_rgba(240,178,50,0.35)]'
-                    : 'text-[#8e95aa] hover:text-[#f4f1ea]'
+                    ? 'bg-[#ffc619] text-[#14110f] border border-[#14110f]'
+                    : 'text-[var(--t2)] hover:text-[var(--t)] hover:bg-[var(--s2)]'
                 }`}
               >
                 {p.label}
@@ -167,9 +188,11 @@ export function GlassIrisTopBar() {
           })}
         </div>
 
+        <ThemeToggle />
+
         <div className="hidden xl:flex items-center">
-          <div className="telemetry-chip border-[#f0b232]/25 text-[#f4f1ea]">
-            <ShieldCheck size={12} className={user?.mfaEnabled ? 'text-[#10b981]' : 'text-[#f0b232]'} />
+          <div className="telemetry-chip font-bold">
+            <ShieldCheck size={13} className={user?.mfaEnabled ? 'text-[#10b981]' : 'text-[#ffc619]'} />
             <span>{user?.mfaEnabled ? '2FA Protected' : 'Private UID'}</span>
           </div>
         </div>

@@ -178,7 +178,7 @@ export function evaluateSafeMathExpression(rawExpr: string): number {
           ? MATH_FUNCTIONS[shortName]
           : null;
         if (!fn) throw new Error(`Unsupported math function '${tok.value}'`);
-        consume(); // '('
+        consume();
         const args: number[] = [];
         if (!(peek()?.type === 'paren' && (peek() as { type: 'paren'; value: string }).value === ')')) {
           args.push(parseExpression());
@@ -327,7 +327,6 @@ export function executeInIsolatedSubprocess(
           }
           return;
         } catch {
-          // Fall through to error message
         }
       }
       resolve({ logs: [], error: stderr.trim() || `Sandbox exited with code ${exitCode}` });

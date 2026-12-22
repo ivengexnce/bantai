@@ -27,7 +27,6 @@ describe('AI Inference, Personality Modes & Agent Tool Registry', () => {
   });
 
   test('Tool: Sandboxed Code Executor requires user authorization', async () => {
-    // Attempt without approval
     const unapproved = await toolRegistryService.executeTool(
       'sandbox_code_executor',
       { code: 'const a = 10; const b = 20; a + b;' },
@@ -36,7 +35,6 @@ describe('AI Inference, Personality Modes & Agent Tool Registry', () => {
 
     expect(unapproved.requiresApproval).toBe(true);
 
-    // Attempt with explicit approval
     const approved = await toolRegistryService.executeTool(
       'sandbox_code_executor',
       { code: 'const x = [1, 2, 3].map(n => n * 2); x;' },

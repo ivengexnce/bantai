@@ -1,4 +1,3 @@
-// BANTAI Shared Type Definitions
 
 export type PersonalityMode = 'balanced' | 'professional' | 'developer' | 'academic';
 
@@ -8,24 +7,19 @@ export type AccountStatus = 'active' | 'suspended' | 'pending_verification' | 'd
 
 export type UserSex = 'male' | 'female' | 'other' | 'prefer_not_to_say';
 
-// ==========================================
-// MONGODB SCHEMA TYPES (User Info ONLY)
-// Strictly forbidden to store conversation messages or chat history here.
-// ==========================================
-
 export interface UserPreferences {
   theme: 'dark' | 'light' | 'system';
   language: 'hinglish' | 'hindi' | 'english';
   defaultPersonalityMode: PersonalityMode;
-  voiceSpeed: number; // e.g. 1.0
+  voiceSpeed: number;
   voiceGender: 'male' | 'female';
   soundEffectsEnabled: boolean;
   proactiveBriefingEnabled: boolean;
 }
 
 export interface LearningConsent {
-  personalMemoryEnabled: boolean; // Enables user-isolated persistent memory
-  crossUserTrainingOptIn: boolean; // STRICT OPT-IN: Disabled by default
+  personalMemoryEnabled: boolean;
+  crossUserTrainingOptIn: boolean;
   consentTimestamp: string | null;
   policyVersion: string;
   allowAnalytics: boolean;
@@ -33,14 +27,16 @@ export interface LearningConsent {
 }
 
 export interface MongoUser {
-  userId: string; // Immutable unique identifier shared with Firebase
+  userId: string;
   email: string;
   name: string;
   username: string;
   phone?: string;
+  phoneHash?: string;
+  phoneVerified?: boolean;
   sex?: UserSex;
   address?: string;
-  passwordHash?: string; // Nullable if OAuth only (Argon2 / bcrypt)
+  passwordHash?: string;
   avatarUrl?: string;
   role: UserRole;
   status: AccountStatus;
@@ -50,7 +46,7 @@ export interface MongoUser {
   createdAt: string;
   updatedAt: string;
   lastLoginAt: string;
-  oauthProvider?: 'google' | 'local';
+  oauthProvider?: 'google' | 'local' | 'phone';
   oauthId?: string;
   tokenVersion?: number;
   mfaEnabled?: boolean;
@@ -62,10 +58,10 @@ export interface MongoUser {
   passwordResetExpiresAt?: string;
 }
 
-// Safe public/session user profile (omits password hash and all internal security tokens/secrets)
 export type SafeUserProfile = Omit<
   MongoUser,
   | 'passwordHash'
+  | 'phoneHash'
   | 'tokenVersion'
   | 'mfaSecret'
   | 'mfaPendingSecret'
@@ -73,12 +69,9 @@ export type SafeUserProfile = Omit<
   | 'mfaRecoveryCodeHashes'
   | 'passwordResetTokenHash'
   | 'passwordResetExpiresAt'
->;
-
-// ==========================================
-// FIREBASE FIRESTORE SCHEMA TYPES
-// Covers conversations, messages, assistant data, memory, tasks, reminders
-// ==========================================
+> & {
+  hasPassword?: boolean;
+};
 
 export type MessageRole = 'user' | 'assistant' | 'system' | 'tool';
 
@@ -165,7 +158,6 @@ export interface FirestoreConversation {
   lastMessageAt: string;
 }
 
-// Tasks & Reminders
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 export type TaskStatus = 'pending' | 'in_progress' | 'completed' | 'cancelled';
 
@@ -182,7 +174,7 @@ export interface FirestoreTask {
   description?: string;
   priority: TaskPriority;
   status: TaskStatus;
-  dueDate?: string; // ISO 8601
+  dueDate?: string;
   subtasks?: TaskSubtask[];
   tags?: string[];
   recurring?: 'none' | 'daily' | 'weekly' | 'monthly';
@@ -195,7 +187,7 @@ export interface FirestoreReminder {
   id: string;
   userId: string;
   title: string;
-  scheduledTime: string; // ISO 8601
+  scheduledTime: string;
   timezone: string;
   recurring?: 'none' | 'daily' | 'weekly' | 'monthly';
   status: 'scheduled' | 'fired' | 'dismissed' | 'cancelled';
@@ -203,7 +195,6 @@ export interface FirestoreReminder {
   createdAt: string;
 }
 
-// Personal Memory Item
 export type MemoryCategory = 'preference' | 'fact' | 'project' | 'goal' | 'instruction';
 
 export interface FirestoreMemory {
@@ -217,7 +208,7 @@ export interface FirestoreMemory {
   supersededBy?: string;
   missedCues?: number;
   lastReferencedAt?: string;
-  confidence: number; // 0.0 - 1.0
+  confidence: number;
   sourceConversationId?: string;
   createdAt: string;
   updatedAt: string;
@@ -233,13 +224,12 @@ export interface SharedSkillEntry {
   updatedAt: string;
 }
 
-// Calendar Event
 export interface FirestoreCalendarEvent {
   id: string;
   userId: string;
   title: string;
   description?: string;
-  startTime: string; // ISO 8601
+  startTime: string;
   endTime: string;
   location?: string;
   attendees?: string[];
@@ -249,7 +239,6 @@ export interface FirestoreCalendarEvent {
   updatedAt: string;
 }
 
-// Email Draft
 export interface FirestoreEmailDraft {
   id: string;
   userId: string;
@@ -264,7 +253,6 @@ export interface FirestoreEmailDraft {
   updatedAt: string;
 }
 
-// Knowledge Base Document Record
 export interface FirestoreKnowledgeDoc {
   id: string;
   userId: string;
@@ -279,10 +267,6 @@ export interface FirestoreKnowledgeDoc {
   extractedKeywords?: string[];
   createdAt: string;
 }
-
-// ==========================================
-// AGENTIC ENGINE & TOOLS
-// ==========================================
 
 export interface AgentPlanStep {
   stepIndex: number;
@@ -335,10 +319,6 @@ export interface ActionAuditEntry {
   outcome: 'success' | 'failed' | 'pending_approval';
   timestamp: string;
 }
-
-// ==========================================
-// SELF-HOSTED AI INFERENCE MODELS & GOVERNANCE
-// ==========================================
 
 export type InferenceBackend = 'ollama' | 'local_engine';
 
@@ -400,15 +380,15 @@ export interface AIModelDescriptor {
   hardware: string;
   ramRequirement: string;
   vramRequirement: string;
-  speedRating: number; // out of 12
-  powerRating: number; // out of 12
+  speedRating: number;
+  powerRating: number;
   speedLabel: string;
   powerLabel: string;
   switchMessage: string;
   backend: InferenceBackend;
-  parameters: string; // e.g. "3B", "7B", "14B", "32B"
+  parameters: string;
   contextLength: number;
-  quantization?: string; // e.g. "Q4_K_M", "FP16"
+  quantization?: string;
   isDownloaded: boolean;
   isLoaded: boolean;
   vramRequiredMB: number;
@@ -417,7 +397,6 @@ export interface AIModelDescriptor {
   family: 'qwen' | 'llama' | 'gemma' | 'mistral' | 'other';
 }
 
-// Stream chunk format for frontend SSE
 export interface ChatStreamChunk {
   type: 'token' | 'thought' | 'tool_call' | 'tool_result' | 'done' | 'error';
   content?: string;

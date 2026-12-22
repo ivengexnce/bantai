@@ -293,7 +293,6 @@ def run_offline_filter(
             continue
         pre_screened.append(rec)
 
-    # Stage 1: Fast AST / TypeScript Compiler Syntax Gate
     code_errors = verify_records_code_blocks(pre_screened)
     code_passed: List[Dict[str, Any]] = []
     dropped_code_syntax = 0
@@ -306,7 +305,6 @@ def run_offline_filter(
             continue
         code_passed.append(rec)
 
-    # Stage 2: Offline LLM-as-a-Judge (keeps >= 4/5)
     gold_sft: List[Dict[str, Any]] = []
     gold_dpo: List[Dict[str, Any]] = []
     dropped_judge_low = 0

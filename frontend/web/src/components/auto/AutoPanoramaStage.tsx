@@ -110,26 +110,22 @@ function drawWheel(
   ctx.save();
   ctx.translate(x, y);
 
-  // Outer rubber tire
   ctx.fillStyle = '#0b0c12';
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.fill();
 
-  // Tire sidewall rim
   ctx.strokeStyle = 'rgba(244, 241, 234, 0.2)';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
   ctx.arc(0, 0, radius - 2.2, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Alloy dish
   ctx.fillStyle = '#252938';
   ctx.beginPath();
   ctx.arc(0, 0, radius * 0.56, 0, Math.PI * 2);
   ctx.fill();
 
-  // 4-spoke alloy spokes
   ctx.rotate(angle);
   ctx.strokeStyle = '#f0b232';
   ctx.lineWidth = 1.6;
@@ -206,7 +202,6 @@ function renderAutoFrame(
 
   ctx.clearRect(0, 0, w, h);
 
-  // 1. Dusk Marine Drive Sky Gradient
   const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.74);
   skyGrad.addColorStop(0, '#0a0b12');
   skyGrad.addColorStop(0.62, '#131625');
@@ -214,7 +209,6 @@ function renderAutoFrame(
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, w, h);
 
-  // Warm coastal horizon glow
   const moonGlow = ctx.createRadialGradient(w * 0.72, h * 0.32, 8, w * 0.72, h * 0.32, Math.max(w * 0.36, 180));
   moonGlow.addColorStop(0, 'rgba(240, 178, 50, 0.16)');
   moonGlow.addColorStop(0.55, 'rgba(251, 191, 36, 0.05)');
@@ -222,12 +216,10 @@ function renderAutoFrame(
   ctx.fillStyle = moonGlow;
   ctx.fillRect(0, 0, w, h * 0.76);
 
-  // 2. Distant Mumbai Skyline Silhouette (0.7x parallax)
   const parapetY = h - 54;
   ctx.fillStyle = '#0e101a';
   const tileW = 360;
   for (let base = -state.skylineOffset; base < w + tileW; base += tileW) {
-    // Sea Link pylons + cables silhouette
     ctx.fillRect(base + 30, parapetY - 46, 5, 46);
     ctx.fillRect(base + 62, parapetY - 58, 6, 58);
     ctx.strokeStyle = 'rgba(240, 178, 50, 0.14)';
@@ -239,19 +231,16 @@ function renderAutoFrame(
     ctx.lineTo(base + 108, parapetY - 10);
     ctx.stroke();
 
-    // Art-deco towers & stepped Mumbai apartments
     ctx.fillStyle = '#0f121d';
     ctx.fillRect(base + 120, parapetY - 36, 26, 36);
     ctx.fillRect(base + 150, parapetY - 64, 24, 64);
     ctx.fillRect(base + 178, parapetY - 44, 30, 44);
     ctx.fillRect(base + 216, parapetY - 76, 20, 76);
     ctx.fillRect(base + 242, parapetY - 52, 34, 52);
-    // Gateway-inspired arch silhouette
     ctx.fillRect(base + 292, parapetY - 40, 42, 40);
     ctx.fillStyle = '#151828';
     ctx.fillRect(base + 305, parapetY - 22, 16, 22);
 
-    // Subtle warm apartment windows
     ctx.fillStyle = 'rgba(240, 178, 50, 0.25)';
     ctx.fillRect(base + 156, parapetY - 54, 3, 3);
     ctx.fillRect(base + 163, parapetY - 42, 3, 3);
@@ -260,7 +249,6 @@ function renderAutoFrame(
     ctx.fillStyle = '#0e101a';
   }
 
-  // 3. Marine Drive Promenade Railing & Queen's Necklace Sodium Lamps
   ctx.fillStyle = '#161822';
   ctx.fillRect(0, parapetY, w, 16);
   ctx.strokeStyle = 'rgba(244, 241, 234, 0.14)';
@@ -273,11 +261,9 @@ function renderAutoFrame(
   const lampSpacing = 120;
   const lampShift = state.roadOffset % lampSpacing;
   for (let lx = -lampShift; lx < w + lampSpacing; lx += lampSpacing) {
-    // Concrete post
     ctx.fillStyle = '#222634';
     ctx.fillRect(lx, parapetY - 24, 3, 24);
     ctx.fillRect(lx - 3, parapetY - 25, 9, 2.5);
-    // Sodium halo
     ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
     ctx.beginPath();
     ctx.arc(lx + 1.5, parapetY - 24, 9, 0, Math.PI * 2);
@@ -288,7 +274,6 @@ function renderAutoFrame(
     ctx.fill();
   }
 
-  // 4. Asphalt Carriageway & Dashed Lane Markers
   const roadTop = parapetY + 14;
   ctx.fillStyle = '#0b0c12';
   ctx.fillRect(0, roadTop, w, h - roadTop);
@@ -307,7 +292,6 @@ function renderAutoFrame(
     ctx.fillRect(dx, h - 18, 28, 2.5);
   }
 
-  // 5. Scrolling Mumbai Route Milestones beneath the wheels
   const milestoneSpan = ROUTE_MILESTONES.length * 180;
   ctx.font = '500 10px "JetBrains Mono", monospace';
   for (let i = 0; i < ROUTE_MILESTONES.length; i++) {
@@ -323,7 +307,6 @@ function renderAutoFrame(
     }
   }
 
-  // 6. Exhaust Smoke Puffs
   for (const p of state.exhaust) {
     ctx.fillStyle = `rgba(210, 214, 224, ${p.alpha.toFixed(2)})`;
     ctx.beginPath();

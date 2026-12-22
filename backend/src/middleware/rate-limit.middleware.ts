@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import rateLimit, { ipKeyGenerator, Options, Store, ClientRateLimitInfo } from 'express-rate-limit';
 import { config } from '../config/env';
 import { MinimalRedisClient } from '../services/state/redis_client';
+import { authSecurityService, getNormalizedClientIp } from '../services/auth/auth_security.service';
 
 interface AuthenticatedLikeRequest extends Request {
   user?: { userId?: string };
@@ -267,5 +268,24 @@ export async function chatConcurrencyGuard(req: Request, res: Response, next: Ne
 
   res.on('finish', release);
   res.on('close', release);
+  return next();
+}
+
+/**
+ * Blocks IPs quarantined for credential stuffing or high-velocity auth abuse.
+ */
+export function suspiciousIpGuard(req: Request, res: Response, next: NextFunction) {
+  const ip = getNormalizedClientIp(req);
+  const verdict = authSecurityService.isIpQuarantined(ip);
+  if (verdict.blocked) {
+    if (verdict.retryAfterSec) {
+      res.setHeader('Retry-After', String(verdict.retryAfterSec));
+    }
+    return res.status(429).json({
+      success: false,
+      error: verdict.reason || 'Too many suspicious authentication attempts from this network.',
+      retryAfterSec: verdict.retryAfterSec
+    });
+  }
   return next();
 }

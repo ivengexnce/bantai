@@ -5,14 +5,18 @@ import { SafeUserProfile, FirestoreConversation, PersonalityMode } from '@bantai
 import { api } from '../lib/api';
 
 export type AppView = 'chat' | 'workspace' | 'settings';
+export type AppTheme = 'light' | 'dark';
 
 interface AppContextType {
+  theme: AppTheme;
+  toggleTheme: () => void;
   user: SafeUserProfile | null;
   setUser: (u: SafeUserProfile | null) => void;
   isLoadingUser: boolean;
   localWorkstationAvailable: boolean;
   googleOAuthEnabled: boolean;
   googleClientId: string | null;
+  phoneOtpEnabled: boolean;
   activeView: AppView;
   setActiveView: (view: AppView) => void;
   conversations: FirestoreConversation[];
@@ -31,17 +35,44 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [theme, setTheme] = useState<AppTheme>('dark');
   const [user, setUser] = useState<SafeUserProfile | null>(null);
   const [isLoadingUser, setIsLoadingUser] = useState(true);
   const [localWorkstationAvailable, setLocalWorkstationAvailable] = useState(false);
   const [googleClientId, setGoogleClientId] = useState<string | null>(
     process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || null
   );
+  const [phoneOtpEnabled, setPhoneOtpEnabled] = useState(false);
   const [activeView, setActiveView] = useState<AppView>('chat');
   const [conversations, setConversations] = useState<FirestoreConversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [personalityMode, setPersonalityMode] = useState<PersonalityMode>('balanced');
   const [selectedModel, setSelectedModel] = useState<string>('pro');
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('bantai_theme');
+      const next: AppTheme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+      setTheme(next);
+      document.documentElement.dataset.theme = next;
+      document.documentElement.classList.toggle('dark', next === 'dark');
+    } catch {
+      document.documentElement.dataset.theme = 'dark';
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme(prev => {
+      const next: AppTheme = prev === 'dark' ? 'light' : 'dark';
+      try {
+        window.localStorage.setItem('bantai_theme', next);
+      } catch {
+      }
+      document.documentElement.dataset.theme = next;
+      document.documentElement.classList.toggle('dark', next === 'dark');
+      return next;
+    });
+  }, []);
 
   const refreshConversations = useCallback(async () => {
     try {
@@ -65,6 +96,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         const session = await api.getSession();
         setLocalWorkstationAvailable(Boolean(session.localWorkstationAvailable));
+        setPhoneOtpEnabled(Boolean(session.phoneOtpEnabled));
         if (session.googleClientId) {
           setGoogleClientId(session.googleClientId);
         }
@@ -119,12 +151,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   return (
     <AppContext.Provider
       value={{
+        theme,
+        toggleTheme,
         user,
         setUser,
         isLoadingUser,
         localWorkstationAvailable,
         googleOAuthEnabled: Boolean(googleClientId),
         googleClientId,
+        phoneOtpEnabled,
         activeView,
         setActiveView,
         conversations,

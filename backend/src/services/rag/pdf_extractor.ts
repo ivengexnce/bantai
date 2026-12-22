@@ -49,7 +49,6 @@ export async function extractTextFromPdfBase64(base64Input: string): Promise<{
     throw new PdfExtractionError('PDF payload is empty.');
   }
 
-  // Validate base64 alphabet strictly before allocating Buffer
   if (!/^[A-Za-z0-9+/=\r\n]+$/.test(cleaned)) {
     throw new PdfExtractionError('Invalid base64 encoding for PDF file.');
   }

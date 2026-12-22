@@ -29,7 +29,7 @@ export const APP_MODELS: ModelInfo[] = [
     ramRequirement: '4 GB',
     vramRequirement: 'None',
     hardware: 'Any CPU or basic laptop',
-    charsPerSec: 115,
+    charsPerSec: 1600,
     roadSpeed: 6.8
   },
   {
@@ -45,7 +45,7 @@ export const APP_MODELS: ModelInfo[] = [
     ramRequirement: '8 GB',
     vramRequirement: '6 GB',
     hardware: 'Standard laptop GPU / 8 GB+ RAM',
-    charsPerSec: 78,
+    charsPerSec: 1200,
     roadSpeed: 4.5
   }
 ];

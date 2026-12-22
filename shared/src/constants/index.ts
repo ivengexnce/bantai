@@ -4,7 +4,6 @@ export const APP_NAME = 'BANTAI';
 export const APP_TAGLINE = 'Apna Model. Apna Dimaag. Apna AI.';
 export const APP_VERSION = '1.0.0';
 
-// Official BANTAI Local Model Lineup
 export const SUPPORTED_MODELS: AIModelDescriptor[] = [
   {
     id: 'lite',
@@ -71,7 +70,7 @@ export const SUPPORTED_MODELS: AIModelDescriptor[] = [
 export const DEFAULT_MODEL_ID = 'pro';
 
 export function resolveModel(modelId?: string): AIModelDescriptor {
-  if (!modelId) return SUPPORTED_MODELS[1]; // Default to BANTAI Pro
+  if (!modelId) return SUPPORTED_MODELS[1];
   const normalized = modelId.toLowerCase().trim();
   if (normalized === 'chhotu' || normalized.includes('3b') || normalized.includes('lite')) {
     return SUPPORTED_MODELS[0];
@@ -88,7 +87,6 @@ export function resolveModel(modelId?: string): AIModelDescriptor {
   return found || SUPPORTED_MODELS[1];
 }
 
-// Local Embedding Model Details
 export const LOCAL_EMBEDDING_MODEL = {
   id: 'BAAI/bge-small-en-v1.5',
   dimensions: 384,
@@ -96,7 +94,6 @@ export const LOCAL_EMBEDDING_MODEL = {
   description: 'Fast, high-accuracy, 100% locally executed text embeddings for RAG and personal memory search.'
 };
 
-// Tool categories and registry identifiers
 export const TOOL_NAMES = {
   CALCULATOR: 'calculator',
   DOCUMENT_READER: 'document_reader',
@@ -122,7 +119,7 @@ export const DEFAULT_USER_PREFERENCES = {
 
 export const DEFAULT_LEARNING_CONSENT = {
   personalMemoryEnabled: true,
-  crossUserTrainingOptIn: false, // Strictly false by default
+  crossUserTrainingOptIn: false,
   consentTimestamp: null,
   policyVersion: '1.0.0-2026',
   allowAnalytics: false,

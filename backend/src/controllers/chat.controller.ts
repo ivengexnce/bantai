@@ -31,7 +31,6 @@ export async function syncTurnToLearningBuffer(userId: string, messageId: string
     Boolean(fbCtx.feedback?.correctionText && fbCtx.feedback.correctionText.trim().length >= 10)
   );
 
-  // Skip persisting untouched neutral turns or negative-only non-DPO turns without explicit feedback
   const hasExisting = Boolean(fbCtx.feedback || fbCtx.firstRejectedAttempt || score >= QUALITY_EXPORT_THRESHOLD);
   if (!hasExisting && !fbCtx.signals?.replacedByMessageId) {
     return;
@@ -135,7 +134,6 @@ export class ChatController {
         return res.status(404).json({ success: false, error: 'Message not found' });
       }
 
-      // Connect explicit opt-in feedback into PII-scrubbed LoRA training buffer (skipped if private RAG/memory context was used)
       const fbCtx = await firebaseFirestoreService.getMessageFeedbackContext(req.user!.userId, messageId);
       if (fbCtx) {
         await learningService.recordTrainingExample(
@@ -198,7 +196,6 @@ export class ChatController {
       const userId = req.user!.userId;
       const { conversationId, content, personalityMode, modelId, regenerateOfMessageId } = parsed.data;
 
-      // Verify conversation ownership
       const conv = await firebaseFirestoreService.getConversationById(userId, conversationId);
       if (!conv) {
         return res.status(404).json({ success: false, error: 'Conversation not found' });
@@ -209,7 +206,16 @@ export class ChatController {
       const activeModel = modelId || conv.modelId || 'qwen2.5:7b';
       const now = new Date().toISOString();
 
-      // 1. Save User Message in Firestore
+      let clientDisconnected = false;
+      req.on('close', () => {
+        clientDisconnected = true;
+      });
+
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.flushHeaders();
+
       const userMessageId = crypto.randomUUID();
       const userMessage: FirestoreMessage = {
         id: userMessageId,
@@ -220,19 +226,20 @@ export class ChatController {
         personalityMode: activeMode,
         createdAt: now
       };
-      await firebaseFirestoreService.addMessage(userMessage);
 
-      // Auto-extract personal memories in background if enabled
       personalMemoryService.extractAndStoreMemories(userId, content, conversationId)
         .catch(err => console.warn('[ChatController.memory]', sanitizeForLog(err)));
 
-      // 2. Retrieve user identity, contextual memory and RAG additions (omit email/PII from system prompt)
-      const userProfile = await mongoUserService.findById(userId);
+      const [, userProfile, memoryContext, ragResults, priorHistory] = await Promise.all([
+        firebaseFirestoreService.addMessage(userMessage),
+        mongoUserService.findById(userId),
+        personalMemoryService.getFormattedMemoryContext(userId, content),
+        ragService.searchRelevant(userId, content, 2),
+        firebaseFirestoreService.getMessages(userId, conversationId)
+      ]);
+
       const userName = userProfile?.name || 'User';
       const userContext = `USER DISPLAY NAME: ${userName}`;
-
-      const memoryContext = await personalMemoryService.getFormattedMemoryContext(userId, content);
-      const ragResults = await ragService.searchRelevant(userId, content, 2);
 
       let contextAdditions = `${userContext}\n\n${memoryContext || ''}`.trim();
 
@@ -242,11 +249,11 @@ export class ChatController {
         contextAdditions = `${contextAdditions}\n\n${ragContext}`;
       }
 
-      // Fetch history messages and apply sliding-window token budget (~2250 tokens max) for 3B/7B speed
-      const fullHistory = await firebaseFirestoreService.getMessages(userId, conversationId);
+      const fullHistory = priorHistory.some(m => m.id === userMessageId)
+        ? priorHistory
+        : [...priorHistory, userMessage];
       const history = trimHistoryToBudget(fullHistory, 9000);
 
-      // Evaluate prior assistant turn for regenerate chain vs natural next-turn reaction
       let regenerateTargetId: string | undefined;
       let nextIterationCount = 1;
       if (regenerateOfMessageId) {
@@ -275,17 +282,6 @@ export class ChatController {
             .catch(err => console.warn('[ChatController.nextTurnSignal]', sanitizeForLog(err)));
         }
       }
-
-      // 3. Setup Server-Sent Events headers
-      let clientDisconnected = false;
-      req.on('close', () => {
-        clientDisconnected = true;
-      });
-
-      res.setHeader('Content-Type', 'text/event-stream');
-      res.setHeader('Cache-Control', 'no-cache');
-      res.setHeader('Connection', 'keep-alive');
-      res.flushHeaders();
 
       const assistantMsgId = crypto.randomUUID();
       let assistantContent = '';

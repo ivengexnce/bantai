@@ -6,15 +6,50 @@ export const TaskStatusEnum = z.enum(['pending', 'in_progress', 'completed', 'ca
 
 export const UserSexEnum = z.enum(['male', 'female', 'other', 'prefer_not_to_say']);
 
-// Auth Schemas
+const COMMON_WEAK_PASSWORDS = new Set([
+  'password',
+  'password1',
+  'password123',
+  'password@123',
+  '12345678',
+  '123456789',
+  '1234567890',
+  'qwerty123',
+  'qwerty@123',
+  'admin123',
+  'admin@123',
+  'welcome1',
+  'welcome@1',
+  'letmein1',
+  'letmein!',
+  'changeme',
+  'pass@123',
+  'iloveyou',
+  'abc12345'
+]);
+
+export const StrongPasswordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(72, 'Password must be at most 72 characters')
+  .refine(val => /[A-Z]/.test(val), 'Password must contain at least one uppercase letter')
+  .refine(val => /[a-z]/.test(val), 'Password must contain at least one lowercase letter')
+  .refine(val => /\d/.test(val), 'Password must contain at least one number')
+  .refine(val => /[^A-Za-z0-9]/.test(val), 'Password must contain at least one special character')
+  .refine(val => !/(.)\1{4,}/.test(val), 'Password cannot repeat the same character 5 or more times')
+  .refine(val => !COMMON_WEAK_PASSWORDS.has(val.toLowerCase()), 'Password is too common; choose a stronger password');
+
+const CaptchaTokenSchema = z.string().trim().min(1).max(4096).optional();
+
 export const SignupRequestSchema = z.object({
   email: z.string().trim().email('Valid email required').max(254, 'Email too long'),
-  password: z.string().min(8, 'Password must be at least 8 characters').max(72, 'Password must be at most 72 characters'),
+  password: StrongPasswordSchema,
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100, 'Name too long'),
   username: z.string().trim().min(3, 'Username must be at least 3 characters').max(40, 'Username too long').regex(/^[a-zA-Z0-9_]+$/, 'Alphanumeric and underscores only'),
   phone: z.string().trim().min(7, 'Phone number too short').max(24, 'Phone number too long').regex(/^[+\d\s()-]{7,24}$/, 'Invalid phone format').optional().or(z.literal('')),
   sex: UserSexEnum.optional(),
-  address: z.string().trim().max(300, 'Address too long').optional()
+  address: z.string().trim().max(300, 'Address too long').optional(),
+  captchaToken: CaptchaTokenSchema
 });
 
 export const UpdateProfileSchema = z.object({
@@ -26,21 +61,23 @@ export const UpdateProfileSchema = z.object({
 
 export const LoginRequestSchema = z.object({
   email: z.string().trim().email('Valid email required').max(254, 'Email too long'),
-  password: z.string().min(1, 'Password is required').max(72, 'Password too long')
+  password: z.string().min(1, 'Password is required').max(72, 'Password too long'),
+  captchaToken: CaptchaTokenSchema
 });
 
 export const ChangePasswordSchema = z.object({
-  currentPassword: z.string().min(1, 'Current password is required').max(72),
-  newPassword: z.string().min(8, 'New password must be at least 8 characters').max(72, 'New password must be at most 72 characters')
+  currentPassword: z.string().max(72).optional(),
+  newPassword: StrongPasswordSchema
 });
 
 export const ForgotPasswordSchema = z.object({
-  email: z.string().trim().email('Valid email required').max(254)
+  email: z.string().trim().email('Valid email required').max(254),
+  captchaToken: CaptchaTokenSchema
 });
 
 export const ResetPasswordSchema = z.object({
   token: z.string().trim().min(16, 'Valid reset token required').max(256),
-  newPassword: z.string().min(8, 'New password must be at least 8 characters').max(72, 'New password must be at most 72 characters')
+  newPassword: StrongPasswordSchema
 });
 
 export const MfaVerifyChallengeSchema = z.object({
@@ -53,7 +90,7 @@ export const MfaCodeSchema = z.object({
 });
 
 export const MfaDisableSchema = z.object({
-  currentPassword: z.string().min(1, 'Current password is required').max(72),
+  currentPassword: z.string().max(72).optional(),
   code: z.string().trim().min(6, 'MFA or recovery code required').max(32)
 });
 
@@ -61,7 +98,30 @@ export const GoogleAuthRequestSchema = z.object({
   idToken: z.string().min(10, 'Google ID token required').max(4096)
 });
 
-// User Preferences Schema
+export const PhoneSendOtpSchema = z.object({
+  phone: z
+    .string()
+    .trim()
+    .min(7, 'Phone number too short')
+    .max(24, 'Phone number too long')
+    .regex(/^[+\d\s()-]{7,24}$/, 'Invalid phone format')
+});
+
+export const PhoneVerifyOtpSchema = z.object({
+  challengeId: z.string().uuid('Valid OTP challenge ID required'),
+  phone: z
+    .string()
+    .trim()
+    .min(7, 'Phone number too short')
+    .max(24, 'Phone number too long')
+    .regex(/^[+\d\s()-]{7,24}$/, 'Invalid phone format'),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the 6-digit verification code'),
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100, 'Name too long').optional()
+});
+
 export const UpdatePreferencesSchema = z.object({
   theme: z.enum(['dark', 'light', 'system']).optional(),
   language: z.enum(['hinglish', 'hindi', 'english']).optional(),
@@ -72,14 +132,12 @@ export const UpdatePreferencesSchema = z.object({
   proactiveBriefingEnabled: z.boolean().optional()
 });
 
-// Learning & Consent Schemas
 export const UpdateConsentSchema = z.object({
   personalMemoryEnabled: z.boolean().optional(),
   crossUserTrainingOptIn: z.boolean().optional(),
   allowAnalytics: z.boolean().optional()
 });
 
-// Chat Schemas
 export const CreateConversationSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   personalityMode: PersonalityModeEnum.default('balanced'),
@@ -108,12 +166,11 @@ export const MessageSignalSchema = z.object({
   signal: z.enum(['copied', 'stop_early'])
 });
 
-// Task Schemas
 export const CreateTaskSchema = z.object({
   title: z.string().trim().min(1, 'Task title required').max(200),
   description: z.string().max(2000).optional(),
   priority: TaskPriorityEnum.default('medium'),
-  dueDate: z.string().max(40).optional(), // ISO string
+  dueDate: z.string().max(40).optional(),
   subtasks: z.array(z.object({
     id: z.string().max(128),
     title: z.string().max(200),
@@ -138,7 +195,6 @@ export const UpdateTaskSchema = z.object({
   recurring: z.enum(['none', 'daily', 'weekly', 'monthly']).optional()
 });
 
-// Reminder Schemas
 export const CreateReminderSchema = z.object({
   title: z.string().trim().min(1, 'Reminder title required').max(200),
   scheduledTime: z.string().datetime({ message: 'Valid ISO datetime required' }),
@@ -147,7 +203,6 @@ export const CreateReminderSchema = z.object({
   channel: z.enum(['in_app', 'push', 'both']).default('in_app')
 });
 
-// Calendar Event Schema
 export const CreateCalendarEventSchema = z.object({
   title: z.string().trim().min(1, 'Event title required').max(200),
   startTime: z.string().datetime({ message: 'Valid ISO startTime required' }),
@@ -156,7 +211,6 @@ export const CreateCalendarEventSchema = z.object({
   location: z.string().max(300).optional()
 });
 
-// Personal Memory Schemas
 export const CreateMemorySchema = z.object({
   key: z.string().trim().min(1, 'Memory key required').max(100),
   category: z.enum(['preference', 'fact', 'project', 'goal', 'instruction']),
@@ -174,7 +228,6 @@ export const UpdateMemorySchema = z.object({
   missedCues: z.number().int().min(0).max(1000).optional()
 });
 
-// Knowledge Base Schemas
 export const UploadKnowledgeDocSchema = z
   .object({
     filename: z
@@ -204,7 +257,6 @@ export const QueryKnowledgeSchema = z.object({
   topK: z.number().int().min(1).max(20).default(3)
 });
 
-// Agentic Planning & Tool Approval Schemas
 export const CreateAgentPlanSchema = z.object({
   goal: z.string().trim().min(1, 'Goal is required').max(2000),
   conversationId: z.string().trim().min(1).max(128).optional()

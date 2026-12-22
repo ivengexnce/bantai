@@ -12,7 +12,6 @@ if (!process.env.DATA_DIR) {
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     } catch {
-      // Ignore cleanup errors on process shutdown
     }
   });
 }

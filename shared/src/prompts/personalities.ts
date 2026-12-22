@@ -69,7 +69,6 @@ export function getSystemPromptForMode(mode: PersonalityMode, contextAdditions?:
   const config = PERSONALITY_PROMPTS[mode] || PERSONALITY_PROMPTS.balanced;
   let fullPrompt = config.systemPrompt;
   if (contextAdditions) {
-    // Strip special chat control markers and isolate untrusted context/RAG passages
     const sanitizedContext = contextAdditions
       .replace(/<\|im_start\|>|<\|im_end\|>|<\/?untrusted_reference_data>/gi, '')
       .slice(0, 12000);

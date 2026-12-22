@@ -12,7 +12,6 @@ import {
 } from '@bantai/shared';
 import fs from 'fs';
 import path from 'path';
-// firebase-admin v14+ requires importing sub-packages explicitly
 import { initializeApp, getApps, App, cert, ServiceAccount } from 'firebase-admin/app';
 import { getFirestore, Firestore, QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { config } from '../../config/env';
@@ -40,7 +39,7 @@ type FirestoreLocalCollection =
 /**
  * Firebase Firestore Service â€” Conversations, Messages, Tasks, Reminders,
  * Memories, Calendar Events, Email Drafts, and Knowledge Documents.
- * 
+ *
  * Strict User-Level Data Isolation: Every query requires the authenticated userId.
  * Dual-Mode Operation: Automatically connects to Live Google Cloud Firestore
  * when serviceAccountKey.json (in security/ or root) or credentials are provided;
@@ -51,7 +50,6 @@ export class FirebaseFirestoreService {
   private firestore: Firestore | null = null;
   private isLiveFirestore: boolean = false;
 
-  // Local fallback storage
   private conversations: Map<string, FirestoreConversation> = new Map();
   private messages: Map<string, FirestoreMessage[]> = new Map();
   private tasks: Map<string, FirestoreTask> = new Map();
@@ -113,6 +111,10 @@ export class FirebaseFirestoreService {
           app = getApps()[0];
         }
         this.firestore = getFirestore(app);
+        try {
+          this.firestore.settings({ ignoreUndefinedProperties: true });
+        } catch {
+        }
         this.isLiveFirestore = true;
         console.log(`[FirebaseService] CONNECTED to Live Cloud Firestore (Project: ${config.firebaseProjectId || 'bantai-production'})`);
       } else {
@@ -573,7 +575,7 @@ export class FirebaseFirestoreService {
   async createTask(task: FirestoreTask): Promise<FirestoreTask> {
     if (this.isLiveFirestore && this.firestore) {
       try {
-        await this.firestore.collection('tasks').doc(task.id).set(task);
+        await this.firestore.collection('tasks').doc(task.id).set(stripUndefined(task));
       } catch (e) {
         console.error('[FirebaseService] Live Firestore error:', e);
       }

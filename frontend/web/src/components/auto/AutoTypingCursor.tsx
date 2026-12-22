@@ -74,7 +74,6 @@ export function drawMiniAutoTrackFrame(
     if (options.active && !options.settled) {
       targetPitch = -0.035 * speedRatio;
     } else if (state.velocity > 0.15 && prevVelocity >= state.velocity) {
-      // Brief forward braking pitch dip as the auto settles
       targetPitch = 0.028 * speedRatio;
     }
     state.pitch += (targetPitch - state.pitch) * 0.18;
@@ -84,7 +83,6 @@ export function drawMiniAutoTrackFrame(
     }
   }
 
-  // 1. Asphalt baseline track + 4 leftward-scrolling accent dashes
   ctx.save();
   ctx.strokeStyle = 'rgba(244, 241, 234, 0.18)';
   ctx.lineWidth = 1;
@@ -103,7 +101,6 @@ export function drawMiniAutoTrackFrame(
   }
   ctx.restore();
 
-  // Origin anchored near rear bumper at x=10.5 -> chassis spans ~10.5..39, beam 13..29.5 ahead of nose
   const chassisOriginX = 25;
   const speedRatio = Math.min(1, state.velocity / Math.max(options.roadSpeed, 1));
   const bounce =
@@ -111,7 +108,6 @@ export function drawMiniAutoTrackFrame(
       ? 0
       : Math.sin(now * 0.048) * 0.55 * speedRatio;
 
-  // 2. Three gold marigold exhaust token sparks drifting left behind rear bumper (10.5 - offset)
   if (state.velocity > 0.1 || (options.active && !options.settled && !options.reducedMotion)) {
     for (let i = 0; i < 3; i++) {
       const offset = state.sparkOffsets[i];

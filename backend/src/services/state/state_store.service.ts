@@ -6,7 +6,7 @@ import { writeJsonAtomic } from '../../utils/atomic_fs';
 
 interface StoredRecord {
   value: unknown;
-  expiresAt?: number; // epoch ms
+  expiresAt?: number;
 }
 
 /**

@@ -3,190 +3,669 @@
 @tailwind utilities;
 
 /* ==========================================================================
-   BANTAI — MUMBAI NOCTURNE (KAALI-PEELI) DESIGN SYSTEM
+   BANTAI — KAALI-PEELI & HAND-PAINTED HOARDING DESIGN SYSTEM
    Tagline: Apna Model. Apna Dimaag. Apna AI.
    ========================================================================== */
 
-:root {
-  /* Core Surfaces (Warm Charcoal Asphalt) */
-  --bt-asphalt: #0a0a0f;
-  --bt-macadam: #11121a;
-  --bt-cockpit: #171925;
-  --bt-auto-black: #181a24;
+:root,
+html[data-theme="dark"] {
+  /* Theme-aware Editorial Surfaces (Carbon & Bone) */
+  --bg: #0a0a09;
+  --s1: #141311;
+  --s2: #1e1c19;
+  --t: #f7f3e8;
+  --t2: #c5bfb2;
+  --line: rgba(247, 243, 232, 0.22);
 
-  /* Compatibility aliases */
-  --bantai-base: var(--bt-asphalt);
-  --bantai-raised: var(--bt-macadam);
-  --bantai-float: var(--bt-cockpit);
+  /* Signature Palette: Taxi Marigold, Electric Cobalt, Mint Signal */
+  --y: #ffb800;
+  --pink: #ff2e7e;
+  --cobalt: #2b3cff;
+  --mint: #3ce8a6;
+  --ink: #111110;
 
-  /* Brand & Status Accents */
-  --bt-marigold: #f0b232;
-  --bt-marigold-bright: #ffd166;
-  --bt-marigold-rgb: 240, 178, 50;
-  --bt-sodium: #fbbf24;
+  /* App surface aliases */
+  --bt-asphalt: var(--bg);
+  --bt-macadam: var(--s1);
+  --bt-cockpit: var(--s2);
+  --bt-marigold: var(--y);
+  --bt-marigold-bright: #ffd95e;
   --bt-ok: #10b981;
   --bt-crimson: #ef4444;
-  --bt-steel: #38bdf8;
+  --text-primary: var(--t);
+  --text-secondary: var(--t2);
+  --text-muted: #989083;
+  --border-subtle: var(--line);
 
-  /* Text Tokens */
-  --text-primary: #f4f1ea;
-  --text-secondary: #a3a8b8;
-  --text-muted: #6c7388;
-
-  /* Colored Atmospheric Shadows */
-  --glow-marigold: 0 0 24px -4px rgba(240, 178, 50, 0.4);
-  --glow-marigold-subtle: 0 0 18px -4px rgba(240, 178, 50, 0.22);
-  --glow-ok: 0 0 20px -4px rgba(16, 185, 129, 0.42);
-  --glow-red: 0 0 20px -4px rgba(239, 68, 68, 0.42);
-
-  /* Borders */
-  --border-subtle: rgba(244, 241, 234, 0.08);
-  --border-active: rgba(240, 178, 50, 0.48);
-  --border-amber: rgba(245, 158, 11, 0.4);
-
-  /* Typography */
-  --font-display: "Space Grotesk", "Plus Jakarta Sans", -apple-system, sans-serif;
-  --font-ui: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-  /* Motion Scale */
-  --duration-fast: 150ms;
-  --duration-base: 220ms;
-  --duration-slow: 360ms;
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-
-  /* Radii & Blur */
-  --blur-glass: 18px;
-  --radius-card: 16px;
-  --radius-button: 10px;
-  --radius-bubble: 22px;
+  /* Typography (2 crisp families + mono strictly for code/UID) */
+  --font-display: "Segoe UI Variable Display", "Bahnschrift", "Inter", system-ui, -apple-system, sans-serif;
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* Base Canvas & Accessible Defaults */
+html[data-theme="light"] {
+  --bg: #f4efe4;
+  --s1: #fbf9f3;
+  --s2: #e9e2d2;
+  --t: #111110;
+  --t2: #464037;
+  --line: #111110;
+  --text-muted: #5a5349;
+}
+
+/* Section-Scoped Saturated Poster Blocks (stay vivid in both Light & Dark) */
+.block-yellow {
+  --bg: #ffc619;
+  --s1: #ffd754;
+  --s2: #eab206;
+  --t: #14110f;
+  --t2: #2d2508;
+  --line: #14110f;
+  background-color: var(--bg);
+  color: var(--t);
+}
+
+.block-pink {
+  --bg: #ff3e8a;
+  --s1: #ff6ba5;
+  --s2: #df226e;
+  --t: #14110f;
+  --t2: #2d0817;
+  --line: #14110f;
+  background-color: var(--bg);
+  color: var(--t);
+}
+
+.block-cobalt {
+  --bg: #2b3cff;
+  --s1: #1f2ed6;
+  --s2: #4352ff;
+  --t: #ffffff;
+  --t2: #e2e6ff;
+  --line: rgba(255, 255, 255, 0.38);
+  background-color: var(--bg);
+  color: var(--t);
+}
+
+.block-mint {
+  --bg: #5fe3b4;
+  --s1: #8becCA;
+  --s2: #42c999;
+  --t: #14110f;
+  --t2: #0f3024;
+  --line: #14110f;
+  background-color: var(--bg);
+  color: var(--t);
+}
+
+.block-ink {
+  --bg: #14110f;
+  --s1: #211c18;
+  --s2: #2c2520;
+  --t: #f6f4ef;
+  --t2: #c8c1b6;
+  --line: rgba(246, 244, 239, 0.24);
+  background-color: var(--bg);
+  color: var(--t);
+}
+
+/* Base Canvas */
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
-  background-color: var(--bt-asphalt);
-  color: var(--text-primary);
+  background-color: var(--bg);
+  color: var(--t);
   font-family: var(--font-ui);
-  overflow-x: hidden;
+  overflow-x: clip;
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
-h1, h2, .font-display {
+h1,
+h2,
+.font-display {
   font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.hoarding-headline {
+  text-shadow: 0 2px 0 rgba(20, 17, 15, 0.35);
+}
+
+.studio-blueprint {
+  background-image:
+    radial-gradient(rgba(255, 198, 25, 0.14) 1px, transparent 1px),
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 24px 24px, 72px 72px, 72px 72px;
+}
+
+html[data-theme="light"] .studio-blueprint {
+  background-image:
+    radial-gradient(rgba(20, 17, 15, 0.12) 1px, transparent 1px),
+    linear-gradient(to right, rgba(20, 17, 15, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 17, 15, 0.04) 1px, transparent 1px);
+  background-size: 24px 24px, 72px 72px, 72px 72px;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Keyboard-only focus rings visible on every asphalt & cockpit surface */
+/* Skip Link for Keyboard Accessibility */
+.skip-link {
+  position: fixed;
+  top: -60px;
+  left: 16px;
+  z-index: 100;
+  background: var(--y);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  padding: 10px 16px;
+  font-weight: 800;
+  font-size: 13px;
+  border-radius: 6px;
+  transition: top 120ms ease-out;
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+/* Visible High-Contrast Focus Ring */
 :where(button, a, input, textarea, select, [tabindex]):focus-visible {
-  outline: 2px solid var(--bt-marigold);
+  outline: 3px solid var(--cobalt);
   outline-offset: 2px;
 }
 
-/* Warm Asphalt Atmospheric Halo + Subtle Tactile Grain */
-.ambient-radial-bloom {
-  position: absolute;
-  top: 8%;
-  left: 50%;
-  transform: translate(-50%, 0);
-  width: min(920px, 100vw);
-  height: 460px;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(240, 178, 50, 0.13) 0%,
-    rgba(251, 191, 36, 0.05) 42%,
-    transparent 74%
-  );
-  pointer-events: none;
-  filter: blur(90px);
-  z-index: 0;
+.block-cobalt :where(button, a, input, textarea, select, [tabindex]):focus-visible,
+.block-ink :where(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline-color: var(--y);
 }
 
-.asphalt-grain {
-  background-image: radial-gradient(rgba(244, 241, 234, 0.03) 1px, transparent 0);
-  background-size: 22px 22px;
+/* Poster Frame & Surfaces (No Glassmorphism) */
+.poster-frame {
+  background-color: var(--s1);
+  color: var(--t);
+  border: 2px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
 }
 
-/* Raised Macadam Card (#11121a) */
 .surface-raised {
-  background-color: var(--bt-macadam);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  transition: border-color var(--duration-base) var(--ease-out-expo),
-    box-shadow var(--duration-base) var(--ease-out-expo),
-    background-color var(--duration-fast) ease-out;
+  background-color: var(--s1);
+  color: var(--t);
+  border: 1.5px solid var(--line);
+  border-radius: 4px;
 }
 
-.surface-raised:hover {
-  border-color: rgba(240, 178, 50, 0.28);
-  box-shadow: var(--glow-marigold-subtle);
-}
-
-/* Floating Cockpit Popovers & Composer (#171925) */
 .surface-floating {
-  background-color: var(--bt-cockpit);
-  border: 1px solid rgba(244, 241, 234, 0.11);
-  border-radius: var(--radius-card);
-  box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.85), var(--glow-marigold-subtle);
+  background-color: var(--s1);
+  color: var(--t);
+  border: 2px solid var(--line);
+  border-radius: 4px;
+  box-shadow: 4px 4px 0 var(--ink);
 }
 
-.glass-panel {
-  background: rgba(17, 18, 26, 0.82);
-  backdrop-filter: blur(var(--blur-glass));
-  -webkit-backdrop-filter: blur(var(--blur-glass));
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card);
+/* Mumbai Kaali-Peeli Checker Trim */
+.checker-strip {
+  height: 12px;
+  width: 100%;
+  background-image: repeating-linear-gradient(90deg,
+      #14110f 0 18px,
+      #ffc619 18px 36px);
+  border-top: 2px solid #14110f;
+  border-bottom: 2px solid #14110f;
 }
 
-/* Monospace Meter & Telemetry Chips */
+/* Animated Landing & Auth Kinetic System */
+@keyframes taxiDriveIn {
+  0% {
+    transform: translateX(-110%);
+  }
+
+  75% {
+    transform: translateX(10px);
+  }
+
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes taxiIdleBounce {
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes roadDashScroll {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-72px);
+  }
+}
+
+@keyframes riseIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes panelSwapIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.992);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pulseBeacon {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+
+  70% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+@keyframes shakeError {
+
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  20% {
+    transform: translateX(-5px);
+  }
+
+  40% {
+    transform: translateX(5px);
+  }
+
+  60% {
+    transform: translateX(-3px);
+  }
+
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes cursorBlink {
+
+  0%,
+  49% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes maskLineReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(28px);
+    clip-path: inset(0 0 100% 0);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes floatGentle {
+
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes sheenSweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+
+  100% {
+    transform: translateX(240%) skewX(-18deg);
+  }
+}
+
+@keyframes svgPacketFlow {
+  from {
+    stroke-dashoffset: 36;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.taxi-drive-in {
+  animation: taxiDriveIn 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.taxi-idle-bob {
+  animation: taxiIdleBounce 0.9s ease-in-out infinite;
+}
+
+.road-dash-track {
+  animation: roadDashScroll 1.2s linear infinite;
+}
+
+.animate-rise {
+  animation: riseIn 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-rise-delay-1 {
+  animation: riseIn 0.52s cubic-bezier(0.16, 1, 0.3, 1) 90ms both;
+}
+
+.animate-rise-delay-2 {
+  animation: riseIn 0.52s cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+}
+
+.animate-mask-line {
+  animation: maskLineReveal 0.68s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-mask-line-delay {
+  animation: maskLineReveal 0.68s cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.animate-float-gentle {
+  animation: floatGentle 5.5s ease-in-out infinite;
+}
+
+.animate-svg-flow {
+  stroke-dasharray: 6 6;
+  animation: svgPacketFlow 1.25s linear infinite;
+}
+
+.animate-panel-swap {
+  animation: panelSwapIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-beacon {
+  animation: pulseBeacon 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.animate-shake {
+  animation: shakeError 320ms ease-in-out both;
+}
+
+.animate-cursor-blink {
+  animation: cursorBlink 900ms steps(1) infinite;
+}
+
+.btn-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: translateX(-140%) skewX(-18deg);
+  transition: none;
+  pointer-events: none;
+}
+
+.btn-shimmer:hover::after {
+  animation: sheenSweep 0.72s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.studio-grid-bg {
+  background-image:
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 240ms ease;
+}
+
+.spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 250ms ease;
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 198, 25, 0.14),
+      transparent 60%);
+}
+
+.spotlight-card:hover::before {
+  opacity: 1;
+}
+
+.spotlight-card:hover {
+  transform: translateY(-2px);
+}
+
+/* Cinematic Landing Utility Classes (.cx-*) */
+@keyframes cxHeadlineSweep {
+  0% {
+    opacity: 0;
+    transform: translateY(22px);
+    clip-path: inset(0 0 100% 0);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes cxAuroraDrift {
+
+  0%,
+  100% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+  }
+
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.06);
+  }
+}
+
+@keyframes cxMarqueeScroll {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.cx-grain {
+  background-image:
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.cx-aurora {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background:
+    radial-gradient(600px circle at 18% 28%, rgba(255, 198, 25, 0.18), transparent 62%),
+    radial-gradient(520px circle at 82% 24%, rgba(43, 60, 255, 0.14), transparent 60%);
+  animation: cxAuroraDrift 14s ease-in-out infinite;
+}
+
+.cx-headline {
+  animation: cxHeadlineSweep 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@layer components {
+  .cx-btn {
+    position: relative;
+    overflow: hidden;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease;
+  }
+}
+
+.cx-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: translateX(-140%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.cx-btn:hover::after {
+  animation: sheenSweep 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cx-road {
+  height: 3px;
+  width: 200%;
+  background-image: repeating-linear-gradient(90deg, #ffc619 0 18px, transparent 18px 36px);
+  animation: roadDashScroll 1.1s linear infinite;
+}
+
+.cx-caret {
+  display: inline-block;
+  width: 8px;
+  height: 1.05em;
+  margin-left: 3px;
+  vertical-align: text-bottom;
+  background-color: #ffc619;
+  animation: cursorBlink 900ms steps(1) infinite;
+}
+
+.cx-marquee {
+  display: flex;
+  width: max-content;
+  white-space: nowrap;
+  will-change: transform;
+  animation: cxMarqueeScroll 32s linear infinite;
+}
+
+.cx-marquee-wrap:hover .cx-marquee,
+.cx-marquee-wrap:focus-within .cx-marquee {
+  animation-play-state: paused;
+}
+
+.btn-kinetic {
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease;
+}
+
+.btn-kinetic:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+}
+
+.btn-kinetic:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.reveal-section {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 500ms cubic-bezier(0.16, 1, 0.3, 1), transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal-section.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Chat Message & Code Surfaces */
+.bubble-user {
+  background-color: var(--y);
+  color: #14110f;
+  border: 2px solid #14110f;
+  border-radius: 14px;
+  border-top-right-radius: 4px;
+  box-shadow: 3px 3px 0 #14110f;
+}
+
+.bubble-assistant {
+  background-color: var(--s1);
+  color: var(--t);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  line-height: 1.65;
+}
+
+.code-block-surface {
+  background-color: #14110f;
+  color: #f6f4ef;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  font-family: var(--font-mono);
+}
+
 .telemetry-chip {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: 11px;
-  background: rgba(244, 241, 234, 0.04);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
+  background: var(--s2);
+  border: 1px solid var(--line);
+  color: var(--t2);
   padding: 0.22rem 0.55rem;
-  border-radius: 7px;
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
 }
 
-/* Chat Message Surfaces */
-.bubble-user {
-  background: linear-gradient(180deg, #1b1812 0%, #151412 100%);
-  border: 1px solid rgba(240, 178, 50, 0.34);
-  border-radius: var(--radius-bubble);
-  border-top-right-radius: 6px;
-  color: var(--text-primary);
-  box-shadow: 0 6px 24px -6px rgba(240, 178, 50, 0.2);
-}
-
-.bubble-assistant {
-  background-color: var(--bt-macadam);
-  border: 1px solid rgba(244, 241, 234, 0.06);
-  border-radius: var(--radius-card);
-  line-height: 1.7;
-  color: #ebe7de;
-}
-
-/* Code Blocks */
-.code-block-surface {
-  background-color: #090a0f;
-  border: 1px solid rgba(244, 241, 234, 0.09);
-  border-radius: 12px;
-  overflow: hidden;
-  font-family: var(--font-mono);
-}
-
-/* Inline Kaali-Peeli Auto Typing Cursor */
 .inline-auto-slot {
   display: inline-flex;
   align-items: flex-end;
@@ -206,35 +685,75 @@ h1, h2, .font-display {
   flex-shrink: 0;
 }
 
-/* Marigold Editorial Headline */
-.text-gradient-hero {
-  background: linear-gradient(125deg, #f4f1ea 0%, #ffd166 48%, #f0b232 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+/* Tactile Press, Focus Glow & Micro-Interactions across Whole Site */
+:where(button, a[href], [role="switch"]):not(:disabled):not([aria-disabled="true"]) {
+  transition:
+    transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
 }
 
-/* Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+:where(button, a[href], [role="switch"]):not(:disabled):not([aria-disabled="true"]):active {
+  transform: scale(0.965);
+  transition-duration: 75ms;
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
+:where(button, a[href], [role="switch"]):focus-visible {
+  outline: 2px solid var(--y);
+  outline-offset: 2px;
 }
 
-::-webkit-scrollbar-thumb {
-  background: rgba(244, 241, 234, 0.14);
-  border-radius: 9999px;
+:where(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(240, 178, 50, 0.45);
+:where(input:not([type="checkbox"]):not([type="radio"]), textarea, select):focus-visible {
+  box-shadow: 0 0 0 2px rgba(255, 184, 0, 0.22);
 }
 
-/* Accessibility: Reduced Motion */
+.surface-raised {
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+/* Reduced Motion Respect (Static Parked State) */
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after {
+
+  .taxi-drive-in,
+  .taxi-idle-bob,
+  .road-dash-track,
+  .animate-rise,
+  .animate-rise-delay-1,
+  .animate-rise-delay-2,
+  .animate-panel-swap,
+  .animate-beacon,
+  .animate-shake,
+  .animate-cursor-blink,
+  .animate-mask-line,
+  .animate-mask-line-delay,
+  .animate-float-gentle,
+  .animate-svg-flow,
+  .cx-aurora,
+  .cx-headline,
+  .cx-road,
+  .cx-caret,
+  .cx-marquee {
+    animation: none !important;
+    transform: none !important;
+    clip-path: none !important;
+    opacity: 1 !important;
+  }
+
+  .reveal-section {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  *,
+  ::before,
+  ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

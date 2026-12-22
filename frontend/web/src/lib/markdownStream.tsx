@@ -71,14 +71,12 @@ export function healStreamingProseTail(rawText: string, includeCursorMark: boole
   const lastIdx = lines.length - 1;
   const lastLine = lines[lastIdx] ?? '';
 
-  // Check inline code first
   const backtickCount = (lastLine.match(/`/g) || []).length;
   if (backtickCount % 2 === 1) {
     lines[lastIdx] = `${lastLine}${AUTO_CURSOR_MARK}\``;
     return lines.join('\n');
   }
 
-  // Strip list bullet prefix cleanly before checking emphasis markers
   const bulletAdjusted = lastLine.replace(/^\s*[-*]\s+/, '');
   const boldMatches = bulletAdjusted.match(/\*\*/g) || [];
   if (boldMatches.length % 2 === 1) {
