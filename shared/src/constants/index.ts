@@ -104,7 +104,10 @@ export const TOOL_NAMES = {
   TASK_MANAGER: 'task_manager',
   REMINDER_SCHEDULER: 'reminder_scheduler',
   CALENDAR_CONNECTOR: 'calendar_connector',
-  EMAIL_CONNECTOR: 'email_connector'
+  EMAIL_CONNECTOR: 'email_connector',
+  GITHUB_CONNECTOR: 'github_connector',
+  NOTION_CONNECTOR: 'notion_connector',
+  SLACK_CONNECTOR: 'slack_connector'
 } as const;
 
 export const DEFAULT_USER_PREFERENCES = {
@@ -136,7 +139,10 @@ export const TOOL_RISK_LEVELS: Record<string, 'low' | 'medium' | 'high'> = {
   [TOOL_NAMES.REMINDER_SCHEDULER]: 'medium',
   [TOOL_NAMES.CALENDAR_CONNECTOR]: 'medium',
   [TOOL_NAMES.EMAIL_CONNECTOR]: 'high',
-  [TOOL_NAMES.SANDBOX_CODE_EXECUTOR]: 'high'
+  [TOOL_NAMES.SANDBOX_CODE_EXECUTOR]: 'high',
+  [TOOL_NAMES.GITHUB_CONNECTOR]: 'high',
+  [TOOL_NAMES.NOTION_CONNECTOR]: 'high',
+  [TOOL_NAMES.SLACK_CONNECTOR]: 'high'
 };
 
 export const MULTILINGUAL_EMBEDDING_CONFIG = {

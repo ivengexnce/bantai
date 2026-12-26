@@ -31,7 +31,8 @@ import {
   Sparkles,
   Terminal,
   Download,
-  History
+  History,
+  PanelLeft
 } from 'lucide-react';
 
 const PRESET_GOALS = [
@@ -78,7 +79,7 @@ function stepStatusBadge(status: AgentPlanStep['status']) {
 }
 
 export function WorkspaceView() {
-  const { activeConversationId, user } = useApp();
+  const { activeConversationId, user, resetDemoProfile } = useApp();
   const { showToast } = useToast();
   const [section, setSection] = useState<'notes' | 'actions'>('notes');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -87,6 +88,7 @@ export function WorkspaceView() {
   const [memories, setMemories] = useState<FirestoreMemory[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'active' | 'history'>('active');
+  const [categoryFilter, setCategoryFilter] = useState<MemoryCategory | 'all'>('all');
   const [newContent, setNewContent] = useState('');
   const [newCategory, setNewCategory] = useState<MemoryCategory>('preference');
   const [isAdding, setIsAdding] = useState(false);
@@ -113,6 +115,30 @@ export function WorkspaceView() {
   const [totpCode, setTotpCode] = useState('');
 
   useEffect(() => {
+    const applyTarget = (detail: { tab?: 'notes' | 'actions'; focusDocs?: boolean }) => {
+      if (detail.tab === 'actions' || detail.tab === 'notes') {
+        setSection(detail.tab);
+      }
+      if (detail.focusDocs) {
+        setTimeout(() => {
+          document.getElementById('workspace-knowledge-docs')?.scrollIntoView({ behavior: 'smooth' });
+        }, 120);
+      }
+    };
+    try {
+      const saved = window.sessionStorage.getItem('bantai_target_workspace_tab');
+      if (saved) {
+        window.sessionStorage.removeItem('bantai_target_workspace_tab');
+        applyTarget(JSON.parse(saved));
+      }
+    } catch {
+    }
+    const onOpenWorkspaceTab = (e: Event) => {
+      const custom = e as CustomEvent<{ tab?: 'notes' | 'actions'; focusDocs?: boolean }>;
+      if (custom.detail) applyTarget(custom.detail);
+    };
+    window.addEventListener('bantai:open-workspace-tab', onOpenWorkspaceTab);
+
     api.getMemories().then(setMemories).catch(() => {});
     api.getKnowledgeDocs().then(setDocs).catch(() => {});
     api.listAgentPlans()
@@ -124,6 +150,45 @@ export function WorkspaceView() {
       })
       .catch(() => {});
     api.getAgentAuditLogs().then(setAuditLogs).catch(() => {});
+
+    return () => {
+      window.removeEventListener('bantai:open-workspace-tab', onOpenWorkspaceTab);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onControl = (e: Event) => {
+      const detail = (e as CustomEvent<{
+        action: 'section' | 'add-memory' | 'upload-doc' | 'filter-category' | 'preset-goal';
+        section?: 'notes' | 'actions';
+        category?: MemoryCategory | 'all';
+        goal?: string;
+      }>).detail;
+      if (!detail) return;
+      if (detail.action === 'section' && detail.section) {
+        setSection(detail.section);
+        setErrorMsg(null);
+      } else if (detail.action === 'add-memory') {
+        setSection('notes');
+        setStatusFilter('active');
+        setIsAdding(true);
+      } else if (detail.action === 'upload-doc') {
+        setSection('notes');
+        setTimeout(() => {
+          document.getElementById('workspace-knowledge-docs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          docInputRef.current?.click();
+        }, 80);
+      } else if (detail.action === 'filter-category' && detail.category) {
+        setSection('notes');
+        setStatusFilter('active');
+        setCategoryFilter(detail.category);
+      } else if (detail.action === 'preset-goal' && detail.goal) {
+        setSection('actions');
+        setGoalInput(detail.goal);
+      }
+    };
+    window.addEventListener('bantai:workspace-control', onControl);
+    return () => window.removeEventListener('bantai:workspace-control', onControl);
   }, []);
 
   const activePlan = plans.find(p => p.planId === activePlanId) || plans[0] || null;
@@ -350,35 +415,82 @@ export function WorkspaceView() {
 
   const activeCount = memories.filter(m => !m.status || m.status === 'active').length;
   const historyCount = memories.length - activeCount;
+
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('bantai:workspace-state', {
+        detail: {
+          section,
+          categoryFilter,
+          activeCount,
+          historyCount,
+          docsCount: docs.length,
+          plansCount: plans.length
+        }
+      })
+    );
+  }, [section, categoryFilter, activeCount, historyCount, docs.length, plans.length]);
+
   const filteredMemories = memories.filter(m => {
     const isActive = !m.status || m.status === 'active';
     if (statusFilter === 'active' && !isActive) return false;
     if (statusFilter === 'history' && isActive) return false;
+    if (categoryFilter !== 'all' && m.category !== categoryFilter) return false;
     const q = searchQuery.toLowerCase();
     return m.content.toLowerCase().includes(q) || m.category.toLowerCase().includes(q);
   });
 
   return (
-    <div
-      onScroll={e => {
-        const el = e.currentTarget;
-        const max = el.scrollHeight - el.clientHeight;
-        setScrollPct(max > 0 ? Math.min(100, (el.scrollTop / max) * 100) : 0);
-      }}
-      className="flex-1 flex flex-col h-full bg-[var(--bg)] text-[var(--t)] overflow-y-auto overflow-x-clip relative"
-    >
-      <div className="sticky top-0 z-20 h-[2px] w-full bg-[var(--s2)] shrink-0" aria-hidden="true">
-        <div
-          className="h-full bg-[#ffb800] origin-left transition-transform duration-75"
-          style={{ transform: `scaleX(${scrollPct / 100})` }}
-        />
+    <div className="flex-1 min-w-0 flex flex-col h-full bg-transparent text-[var(--t)] overflow-hidden relative">
+      <div className="min-h-[42px] px-3 sm:px-5 flex items-center justify-between gap-2 border-b border-[var(--bt-shell-line,#ffffff14)] bg-transparent shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event('bantai:toggle-sidebar'))}
+            aria-label="Toggle navigation sidebar"
+            title="Toggle sidebar"
+            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--bt-shell-mute,#96928a)] hover:text-[var(--bt-shell-text,#e2dfd7)] hover:bg-black/[0.06] dark:hover:bg-white/[0.06] transition-colors shrink-0"
+          >
+            <PanelLeft size={15} />
+          </button>
+          <span className="text-[14px] font-medium text-[var(--bt-shell-text,#e2dfd7)] truncate">Notes &amp; Actions</span>
+        </div>
+
+        {user?.isDemo && (
+          <button
+            type="button"
+            onClick={() => {
+              resetDemoProfile().catch(() => {});
+            }}
+            title="Restore pre-seeded demo chats & notes"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[rgb(var(--bt-shell-accent-rgb)/0.4)] bg-[rgb(var(--bt-shell-accent-rgb)/0.15)] px-3 py-1 font-mono text-[11px] font-bold text-[var(--bt-shell-green,#84a96c)] hover:bg-[rgb(var(--bt-shell-accent-rgb)/0.25)] transition-colors shrink-0"
+          >
+            <RotateCcw size={11} />
+            <span>Demo · Reset</span>
+          </button>
+        )}
       </div>
-      <div className="p-4 sm:p-6">
+
+      <div
+        onScroll={e => {
+          const el = e.currentTarget;
+          const max = el.scrollHeight - el.clientHeight;
+          setScrollPct(max > 0 ? Math.min(100, (el.scrollTop / max) * 100) : 0);
+        }}
+        className="flex-1 min-w-0 flex flex-col overflow-y-auto overflow-x-clip relative"
+      >
+        <div className="sticky top-0 z-20 h-[2px] w-full bg-[var(--s2)] shrink-0" aria-hidden="true">
+          <div
+            className="h-full bg-[#ffb800] origin-left transition-transform duration-75"
+            style={{ transform: `scaleX(${scrollPct / 100})` }}
+          />
+        </div>
+        <div className="p-4 sm:p-7">
       <div className="max-w-5xl mx-auto w-full space-y-6 pb-8">
         {/* Top Section Switcher */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--line)] pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-black/10 dark:border-white/[0.08] pb-4">
           <div className="space-y-1">
-            <h1 className="font-display text-xl sm:text-2xl font-black text-[var(--t)] tracking-tight">
+            <h1 className="font-display text-2xl sm:text-[28px] font-bold text-[var(--t)] tracking-tight">
               {section === 'notes' ? 'Memory & Knowledge Docs' : 'Autonomous Agent Actions'}
             </h1>
             <p className="text-xs sm:text-sm text-[var(--t2)]">
@@ -391,7 +503,7 @@ export function WorkspaceView() {
           <div
             role="tablist"
             aria-label="Workspace view"
-            className="inline-flex rounded-xl bg-[var(--s1)] border border-[var(--line)] p-1 text-xs font-semibold self-start sm:self-auto"
+            className="inline-flex rounded-full bg-[var(--s1)] border border-black/10 dark:border-white/[0.1] p-1 text-xs font-semibold self-start sm:self-auto"
           >
             <button
               type="button"
@@ -404,8 +516,8 @@ export function WorkspaceView() {
                 setSection('notes');
                 setErrorMsg(null);
               }}
-              className={`min-h-[44px] px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition-colors ${
-                section === 'notes' ? 'bg-[#ffc619] text-[#14110f] font-bold' : 'text-[var(--t2)] hover:text-[var(--t)]'
+              className={`min-h-[44px] px-4 py-2 rounded-full flex items-center gap-1.5 transition-colors ${
+                section === 'notes' ? 'bg-[var(--bt-shell-green,#84a96c)] text-[var(--bt-shell-accent-fg,#0c1408)] font-bold' : 'text-[var(--bt-shell-mute,#96928a)] hover:text-[var(--bt-shell-text,#e2dfd7)]'
               }`}
             >
               <BookOpen size={14} aria-hidden="true" />
@@ -422,8 +534,8 @@ export function WorkspaceView() {
                 setSection('actions');
                 setErrorMsg(null);
               }}
-              className={`min-h-[44px] px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition-colors ${
-                section === 'actions' ? 'bg-[#ffc619] text-[#14110f] font-bold' : 'text-[var(--t2)] hover:text-[var(--t)]'
+              className={`min-h-[44px] px-4 py-2 rounded-full flex items-center gap-1.5 transition-colors ${
+                section === 'actions' ? 'bg-[var(--bt-shell-green,#84a96c)] text-[var(--bt-shell-accent-fg,#0c1408)] font-bold' : 'text-[var(--bt-shell-mute,#96928a)] hover:text-[var(--bt-shell-text,#e2dfd7)]'
               }`}
             >
               <ListChecks size={14} aria-hidden="true" />
@@ -439,8 +551,8 @@ export function WorkspaceView() {
           </div>
         )}
 
-        {/* Flush Editorial Telemetry Ledger */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 border-2 border-[var(--line)] bg-[var(--s1)] divide-y lg:divide-y-0 lg:divide-x divide-[var(--line)]">
+        {/* Quiet Rounded Telemetry Ledger */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 rounded-2xl overflow-hidden border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] divide-y lg:divide-y-0 lg:divide-x divide-black/10 dark:divide-white/[0.08]">
           <div className="p-3.5 space-y-1">
             <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--t2)]">Active Notes</p>
             <p className="font-display text-2xl font-black text-[var(--t)] tabular-nums">{activeCount}</p>
@@ -468,8 +580,8 @@ export function WorkspaceView() {
                   type="button"
                   aria-pressed={statusFilter === 'active'}
                   onClick={() => setStatusFilter('active')}
-                  className={`min-h-[44px] px-3 py-2 rounded-lg transition-colors ${
-                    statusFilter === 'active' ? 'bg-[#ffc619] text-[#14110f] font-bold' : 'text-[var(--t2)] hover:text-[var(--t)]'
+                  className={`min-h-[44px] px-3 py-2 rounded-full transition-colors ${
+                    statusFilter === 'active' ? 'bg-[#84a96c] text-[#0c1408] font-bold' : 'text-[var(--bt-shell-mute,#96928a)] hover:text-[var(--bt-shell-text,#e2dfd7)]'
                   }`}
                 >
                   Active ({activeCount})
@@ -478,8 +590,8 @@ export function WorkspaceView() {
                   type="button"
                   aria-pressed={statusFilter === 'history'}
                   onClick={() => setStatusFilter('history')}
-                  className={`min-h-[44px] px-3 py-2 rounded-lg transition-colors ${
-                    statusFilter === 'history' ? 'bg-[#ffc619] text-[#14110f] font-bold' : 'text-[var(--t2)] hover:text-[var(--t)]'
+                  className={`min-h-[44px] px-3 py-2 rounded-full transition-colors ${
+                    statusFilter === 'history' ? 'bg-[#84a96c] text-[#0c1408] font-bold' : 'text-[var(--bt-shell-mute,#96928a)] hover:text-[var(--bt-shell-text,#e2dfd7)]'
                   }`}
                 >
                   Archived ({historyCount})
@@ -506,7 +618,7 @@ export function WorkspaceView() {
                     setIsAdding(v => !v);
                     setNewContentError(null);
                   }}
-                  className="px-4 py-2 rounded-xl bg-[#ffc619] hover:bg-[#ffd754] text-[#14110f] text-xs font-bold flex items-center gap-1.5 min-h-[44px] shrink-0"
+                  className="bittu-send-btn px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 min-h-[44px] shrink-0"
                 >
                   <Plus size={14} aria-hidden="true" />
                   <span>Add Memory</span>
@@ -616,7 +728,7 @@ export function WorkspaceView() {
                     <button
                       type="button"
                       onClick={() => setIsAdding(true)}
-                      className="min-h-[44px] px-4 py-2 rounded-xl bg-[#ffc619] hover:bg-[#ffd754] text-xs font-bold text-[#14110f]"
+                      className="bittu-send-btn min-h-[44px] px-4 py-2 rounded-full text-xs font-bold"
                     >
                       Add your first note
                     </button>
@@ -628,7 +740,7 @@ export function WorkspaceView() {
                 {filteredMemories.map((item, idx) => {
                   const catColor = CATEGORY_COLORS[item.category] || CATEGORY_COLORS.preference;
                   return (
-                    <div key={item.id || idx} className="cx-card-lift p-4 rounded-2xl surface-raised hover:border-[#ffb800]/55 flex flex-col justify-between group space-y-3">
+                    <div key={item.id || idx} className="bittu-glass-card bittu-spotlight-card p-4 rounded-[18px] hover:border-[#84a96c]/55 flex flex-col justify-between group space-y-3">
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           <span className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-semibold uppercase border ${catColor.bg} ${catColor.text} ${catColor.border}`}>
@@ -671,7 +783,7 @@ export function WorkspaceView() {
             )}
 
             {/* Knowledge Base Docs */}
-            <div className="pt-4 border-t border-[var(--line)] space-y-4">
+            <div id="workspace-knowledge-docs" className="pt-4 border-t border-[var(--bt-shell-line,#ffffff14)] space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
@@ -694,7 +806,7 @@ export function WorkspaceView() {
                     type="button"
                     disabled={uploadingDoc}
                     onClick={() => docInputRef.current?.click()}
-                    className="min-h-[44px] px-4 py-2 rounded-xl bg-[#ffc619]/15 hover:bg-[#ffc619]/25 border border-[#b45309]/40 dark:border-[#f0b232]/40 text-[#92400e] dark:text-[#ffd166] text-xs font-semibold flex items-center gap-1.5"
+                    className="min-h-[44px] px-4 py-2 rounded-full bg-[#84a96c]/15 hover:bg-[#84a96c]/25 border border-[#84a96c]/40 text-[#84a96c] text-xs font-semibold flex items-center gap-1.5"
                   >
                     <Upload size={14} aria-hidden="true" />
                     <span>{uploadingDoc ? 'Reading...' : 'Upload Document / PDF'}</span>
@@ -804,7 +916,7 @@ export function WorkspaceView() {
                 <button
                   type="submit"
                   disabled={!goalInput.trim() || isPlanning || isExecuting}
-                  className="px-4 py-2.5 rounded-xl bg-[#ffc619] hover:bg-[#ffd754] disabled:opacity-40 text-[#14110f] text-xs font-bold flex items-center justify-center gap-2 shrink-0 min-h-[44px]"
+                  className="bittu-send-btn px-4 py-2.5 rounded-full disabled:opacity-40 text-xs font-bold flex items-center justify-center gap-2 shrink-0 min-h-[44px]"
                 >
                   {isPlanning || isExecuting ? (
                     <>
@@ -1040,6 +1152,7 @@ export function WorkspaceView() {
             )}
           </div>
         )}
+        </div>
       </div>
       </div>
     </div>

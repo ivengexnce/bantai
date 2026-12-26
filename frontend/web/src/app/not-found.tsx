@@ -10,43 +10,41 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <main id="main-content" className="block-yellow flex min-h-screen flex-col justify-between overflow-x-clip">
-      <div className="checker-strip" aria-hidden="true" />
-      <section className="mx-auto my-auto w-full max-w-lg px-4 py-12">
-        <div className="border-2 border-[#111110] bg-[#fbf9f3] p-8 text-center text-[#111110] shadow-[6px_6px_0_#111110]">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-xl border-2 border-[#14110f] bg-[#ffffff]">
-            <AutoEmblem variant="full" size={56} alt="BANTAI brand logo" className="border-0" />
+    <main id="main-content" className="flex min-h-screen flex-col justify-center bg-[var(--bg)] text-[var(--t)] overflow-x-clip px-4 py-12">
+      <section className="mx-auto w-full max-w-lg">
+        <div className="rounded-2xl border border-black/15 dark:border-white/[0.1] bg-[var(--s1)] p-8 text-center shadow-[0_24px_64px_rgba(0,0,0,0.3)]">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-black/10 dark:border-white/15 bg-[var(--bg)]">
+            <AutoEmblem variant="full" size={52} alt="BANTAI brand logo" className="border-0" />
           </div>
 
-          <p className="inline-block border-2 border-[#14110f] bg-[#14110f] px-3 py-1 font-mono text-xs font-bold uppercase tracking-wider text-[#ffc619]">
-            Meter Down 404
+          <p className="inline-block rounded-full border border-[#ffb800]/40 bg-[#ffb800]/12 px-3.5 py-1 font-mono text-xs font-semibold uppercase tracking-wider text-[#b45309] dark:text-[#ffb800]">
+            404 · Not Found
           </p>
 
-          <h1 className="mt-4 font-display text-3xl font-black tracking-tight text-[#14110f]">
+          <h1 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-[var(--t)]">
             Page not found
           </h1>
 
-          <p className="mt-2.5 text-sm leading-relaxed text-[#484239] font-medium">
-            Galat gali aa gaye — yeh page exist nahi karta ya move ho chuka hai.
+          <p className="mt-2.5 text-sm leading-relaxed text-[var(--t2)]">
+            This route does not exist or may have moved to another section of BANTAI.
           </p>
 
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             <Link
               href="/"
-              className="cx-btn inline-flex min-h-[44px] items-center justify-center rounded-lg border-2 border-[#14110f] bg-[#2b3cff] px-5 py-2.5 text-sm font-black text-white shadow-[3px_3px_0_#14110f] hover:bg-[#1f2ed6]"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#ffb800] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#111110] hover:bg-[#ffc933] transition-colors"
             >
               Open BANTAI Workspace
             </Link>
             <Link
               href="/login"
-              className="cx-btn inline-flex min-h-[44px] items-center justify-center rounded-lg border-2 border-[#14110f] bg-[#f6f4ef] px-4 py-2.5 text-xs font-bold text-[#14110f] hover:bg-[#ffc619]"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-black/15 dark:border-white/15 bg-[var(--bg)] px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--t)] hover:border-[#ffb800] transition-colors"
             >
               Sign In
             </Link>
           </div>
         </div>
       </section>
-      <div className="checker-strip" aria-hidden="true" />
     </main>
   );
 }

@@ -10,8 +10,8 @@ BANTAI is engineered to scale cleanly from standard CPU laptops up to CUDA-accel
 - **CPU:** 4+ Modern Cores (x86_64 AVX2 or Apple Silicon M-series)
 - **RAM:** 8 - 16 GB System Memory
 - **GPU:** None required (runs CPU quantized Ollama inference or zero-VRAM built-in deterministic `local_engine`)
-- **Storage:** 10 - 15 GB SSD (for OS dependencies + `bantai-chhotu`)
-- **Supported Model:** **BANTAI Chhotu** (`bantai-chhotu` / `qwen2.5:3b` Q4_K_M, ~1.9 GB model size)
+- **Storage:** 10 - 15 GB SSD (for OS dependencies + `bantai-lite`)
+- **Supported Model:** **BANTAI Lite ⚡** (`bantai-lite` via `models/ollama/Modelfile.lite` / `qwen2.5:3b` Q4_K_M, ~1.9 GB model size)
 
 ### Tier 2: Recommended Local Workstation (Verified RTX A2000 4GB+ Setup)
 - **CPU:** 8 Cores (Intel Core i7 / Ryzen 7+)
@@ -20,8 +20,8 @@ BANTAI is engineered to scale cleanly from standard CPU laptops up to CUDA-accel
 - **VRAM:** 4 GB to 12 GB GDDR6
 - **Storage:** 25+ GB NVMe SSD
 - **Supported Models:**
-  - **BANTAI Chhotu** (`bantai-chhotu` 3B) — fits fully inside 4 GB VRAM with fast token generation
-  - **BANTAI Bhai** (`bantai-bhai` 7B Q4_K_M, ~4.7 GB) — partial/full GPU offload depending on VRAM (smooth daily coding & Hinglish reasoning at 6-8 GB+ VRAM or 16 GB RAM CPU+GPU hybrid)
+  - **BANTAI Lite ⚡** (`bantai-lite` 3B) — fits fully inside 4 GB VRAM with fast token generation
+  - **BANTAI Pro 🧠** (`bantai-pro` via `models/ollama/Modelfile` / `qwen2.5:7b` Q4_K_M, ~4.7 GB) — partial/full GPU offload depending on VRAM (smooth daily coding & Hinglish reasoning at 6-8 GB+ VRAM or 16 GB RAM CPU+GPU hybrid)
 
 ---
 

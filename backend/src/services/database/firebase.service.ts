@@ -8,7 +8,8 @@ import {
   FirestoreMemory,
   FirestoreCalendarEvent,
   FirestoreEmailDraft,
-  FirestoreKnowledgeDoc
+  FirestoreKnowledgeDoc,
+  FirestoreUserSkill
 } from '@bantai/shared';
 import fs from 'fs';
 import path from 'path';
@@ -34,7 +35,8 @@ type FirestoreLocalCollection =
   | 'memories'
   | 'calendar'
   | 'emails'
-  | 'knowledge';
+  | 'knowledge'
+  | 'skills';
 
 /**
  * Firebase Firestore Service â€” Conversations, Messages, Tasks, Reminders,
@@ -58,6 +60,7 @@ export class FirebaseFirestoreService {
   private calendarEvents: Map<string, FirestoreCalendarEvent> = new Map();
   private emailDrafts: Map<string, FirestoreEmailDraft> = new Map();
   private knowledgeDocs: Map<string, FirestoreKnowledgeDoc> = new Map();
+  private userSkills: Map<string, FirestoreUserSkill> = new Map();
 
   constructor(baseDir: string = config.dataDir) {
     this.storageDir = path.join(baseDir, 'firestore_store');
@@ -136,7 +139,8 @@ export class FirebaseFirestoreService {
         { name: 'memories.json', target: this.memories },
         { name: 'calendar.json', target: this.calendarEvents },
         { name: 'emails.json', target: this.emailDrafts },
-        { name: 'knowledge.json', target: this.knowledgeDocs }
+        { name: 'knowledge.json', target: this.knowledgeDocs },
+        { name: 'skills.json', target: this.userSkills }
       ];
 
       for (const item of files) {
@@ -180,7 +184,8 @@ export class FirebaseFirestoreService {
           'memories',
           'calendar',
           'emails',
-          'knowledge'
+          'knowledge',
+          'skills'
         ]);
 
     try {
@@ -211,6 +216,9 @@ export class FirebaseFirestoreService {
       }
       if (dirty.has('knowledge')) {
         writeJsonAtomic(path.join(this.storageDir, 'knowledge.json'), Array.from(this.knowledgeDocs.values()));
+      }
+      if (dirty.has('skills')) {
+        writeJsonAtomic(path.join(this.storageDir, 'skills.json'), Array.from(this.userSkills.values()));
       }
     } catch (err) {
       console.error('[FirebaseService] Persist error:', err);
@@ -262,13 +270,14 @@ export class FirebaseFirestoreService {
     return conv;
   }
 
-  async getConversations(userId: string): Promise<FirestoreConversation[]> {
+  async getConversations(userId: string, includeArchived: boolean = false): Promise<FirestoreConversation[]> {
     if (this.isLiveFirestore && this.firestore) {
       try {
-        const snap = await this.firestore.collection('conversations')
-          .where('userId', '==', userId)
-          .where('isArchived', '==', false)
-          .get();
+        let query = this.firestore.collection('conversations').where('userId', '==', userId);
+        if (!includeArchived) {
+          query = query.where('isArchived', '==', false);
+        }
+        const snap = await query.get();
         const list = snap.docs.map((d) => d.data() as FirestoreConversation);
         return list.sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
       } catch (e) {
@@ -276,7 +285,7 @@ export class FirebaseFirestoreService {
       }
     }
     return Array.from(this.conversations.values())
-      .filter(c => c.userId === userId && !c.isArchived)
+      .filter(c => c.userId === userId && (includeArchived || !c.isArchived))
       .sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
   }
 
@@ -502,6 +511,65 @@ export class FirebaseFirestoreService {
       return match || null;
     } catch {
       return null;
+    }
+  }
+
+  async updateMessageToolCallStatus(
+    userId: string,
+    messageId: string,
+    planId: string,
+    stepIndex: number,
+    patch: {
+      status: NonNullable<FirestoreMessage['toolCalls']>[number]['status'];
+      result?: unknown;
+      error?: string;
+      completedAt?: string;
+    }
+  ): Promise<void> {
+    const applyPatch = (msg: FirestoreMessage) => {
+      if (!Array.isArray(msg.toolCalls)) return null;
+      return msg.toolCalls.map(tc =>
+        tc.planId === planId && tc.stepIndex === stepIndex
+          ? stripUndefined({
+              ...tc,
+              status: patch.status,
+              ...(patch.result !== undefined ? { result: patch.result } : {}),
+              ...(patch.error !== undefined ? { error: patch.error } : {}),
+              ...(patch.completedAt ? { completedAt: patch.completedAt } : {})
+            })
+          : tc
+      );
+    };
+
+    if (this.isLiveFirestore && this.firestore) {
+      try {
+        const msgRef = this.firestore.collection('messages').doc(messageId);
+        const snap = await msgRef.get();
+        if (snap.exists) {
+          const existing = snap.data() as FirestoreMessage;
+          if (existing.userId !== userId) return;
+          const nextCalls = applyPatch(existing);
+          if (nextCalls) {
+            await msgRef.update({ toolCalls: nextCalls });
+            this.patchCachedMessage(existing.conversationId, messageId, { toolCalls: nextCalls });
+          }
+          return;
+        }
+      } catch (e) {
+        console.error('[FirebaseService] Live Firestore error:', e);
+      }
+    }
+
+    for (const [, msgList] of this.messages.entries()) {
+      const msg = msgList.find(m => m.id === messageId && m.userId === userId);
+      if (msg) {
+        const nextCalls = applyPatch(msg);
+        if (nextCalls) {
+          msg.toolCalls = nextCalls;
+          this.persist('messages');
+        }
+        return;
+      }
     }
   }
 
@@ -870,11 +938,61 @@ export class FirebaseFirestoreService {
     return doc;
   }
 
+  // --- USER SKILLS ---
+  async getUserSkills(userId: string): Promise<FirestoreUserSkill[]> {
+    if (this.isLiveFirestore && this.firestore) {
+      try {
+        const snap = await this.firestore.collection('skills').where('userId', '==', userId).get();
+        return snap.docs
+          .map(d => d.data() as FirestoreUserSkill)
+          .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+      } catch (e) {
+        console.error('[FirebaseService] Live Firestore error:', e);
+      }
+    }
+    return Array.from(this.userSkills.values())
+      .filter(s => s.userId === userId)
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  }
+
+  async getUserSkillById(userId: string, skillId: string): Promise<FirestoreUserSkill | null> {
+    return await this.getOwnedRecord('skills', skillId, userId, this.userSkills);
+  }
+
+  async upsertUserSkill(skill: FirestoreUserSkill): Promise<FirestoreUserSkill> {
+    const clean = stripUndefined(skill);
+    if (this.isLiveFirestore && this.firestore) {
+      try {
+        await this.firestore.collection('skills').doc(clean.id).set(clean);
+      } catch (e) {
+        console.error('[FirebaseService] Live Firestore error:', e);
+      }
+    }
+    this.userSkills.set(clean.id, clean);
+    this.persist('skills');
+    return clean;
+  }
+
+  async deleteUserSkill(userId: string, skillId: string): Promise<boolean> {
+    const existing = await this.getUserSkillById(userId, skillId);
+    if (!existing) return false;
+    if (this.isLiveFirestore && this.firestore) {
+      try {
+        await this.firestore.collection('skills').doc(skillId).delete();
+      } catch (e) {
+        console.error('[FirebaseService] Live Firestore error:', e);
+      }
+    }
+    this.userSkills.delete(skillId);
+    this.persist('skills');
+    return true;
+  }
+
   // Wipe all user data (for account deletion or GDPR compliance)
   async wipeAllUserData(userId: string): Promise<void> {
     if (this.isLiveFirestore && this.firestore) {
       try {
-        const collections = ['conversations', 'messages', 'tasks', 'reminders', 'memories', 'calendar', 'knowledge'];
+        const collections = ['conversations', 'messages', 'tasks', 'reminders', 'memories', 'calendar', 'knowledge', 'skills'];
         for (const col of collections) {
           const snap = await this.firestore.collection(col).where('userId', '==', userId).get();
           const batch = this.firestore.batch();
@@ -909,6 +1027,9 @@ export class FirebaseFirestoreService {
     }
     for (const [id, k] of this.knowledgeDocs.entries()) {
       if (k.userId === userId) this.knowledgeDocs.delete(id);
+    }
+    for (const [id, s] of this.userSkills.entries()) {
+      if (s.userId === userId) this.userSkills.delete(id);
     }
     this.persist();
   }

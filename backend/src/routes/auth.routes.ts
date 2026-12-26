@@ -16,6 +16,8 @@ router.post('/google', authRateLimiter, suspiciousIpGuard, (req, res) => authCon
 router.post('/phone/send-otp', authRateLimiter, suspiciousIpGuard, (req, res) => authController.sendPhoneOtp(req, res));
 router.post('/phone/verify-otp', authRateLimiter, suspiciousIpGuard, (req, res) => authController.verifyPhoneOtp(req, res));
 router.post('/workstation-session', authRateLimiter, suspiciousIpGuard, (req, res) => authController.workstationSession(req, res));
+router.post('/demo-session', authRateLimiter, suspiciousIpGuard, (req, res) => authController.demoSession(req, res));
+router.post('/demo-reset', requireAuth, authRateLimiter, (req, res) => authController.demoReset(req, res));
 router.post('/logout', (req, res) => authController.logout(req, res));
 router.get('/session', (req, res) => authController.session(req, res));
 

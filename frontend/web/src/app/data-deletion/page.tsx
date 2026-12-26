@@ -18,7 +18,7 @@ export default function DataDeletionPage() {
       lastUpdated="December 18, 2026"
       activePath="/data-deletion"
     >
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-3">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-3">
         <h2 className="text-base font-bold text-[var(--t)]">1. Instant Self-Service Account &amp; Data Wipe</h2>
         <p>You can permanently erase your entire account directly inside the BANTAI Web or Android app:</p>
         <ol className="list-decimal pl-5 space-y-1.5">
@@ -28,7 +28,7 @@ export default function DataDeletionPage() {
         </ol>
       </section>
 
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-3">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-3">
         <h2 className="text-base font-bold text-[var(--t)]">2. What Gets Permanently Destroyed</h2>
         <ul className="list-disc pl-5 space-y-2">
           <li>
@@ -52,7 +52,7 @@ export default function DataDeletionPage() {
         </ul>
       </section>
 
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-3">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-3">
         <h2 className="text-base font-bold text-[var(--t)]">3. Retention Schedule</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
@@ -89,7 +89,7 @@ export default function DataDeletionPage() {
         </div>
       </section>
 
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-2.5">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-2.5">
         <h2 className="text-base font-bold text-[var(--t)]">4. Offline / Locked-Out Deletion Requests</h2>
         <p>
           If you signed in with Google OAuth or lost access to your authenticator/password and want your UID erased,

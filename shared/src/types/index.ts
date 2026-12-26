@@ -47,6 +47,7 @@ export interface MongoUser {
   updatedAt: string;
   lastLoginAt: string;
   oauthProvider?: 'google' | 'local' | 'phone';
+  isDemo?: boolean;
   oauthId?: string;
   tokenVersion?: number;
   mfaEnabled?: boolean;
@@ -266,6 +267,19 @@ export interface FirestoreKnowledgeDoc {
   summary?: string;
   extractedKeywords?: string[];
   createdAt: string;
+}
+
+export interface FirestoreUserSkill {
+  id: string;
+  userId: string;
+  name: string;
+  desc: string;
+  instruction: string;
+  enabled: boolean;
+  sourceUrl?: string;
+  builtinKey?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AgentPlanStep {

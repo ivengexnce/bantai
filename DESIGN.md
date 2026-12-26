@@ -1,6 +1,6 @@
 # BANTAI Design System & UX Architecture (`DESIGN.md`)
 
-> **Concept:** **Bambai Broadsheet & Mechanical Kaali-Peeli Instrument** — editorial Mumbai broadsheet typography paired with tactile black-and-gold taximeter telemetry, dual Dark/Light polarity, and scroll-driven storytelling.  
+> **Concept:** **Bambai Broadsheet & Dual-Polarity Workspace** — editorial Mumbai broadsheet typography on public pages paired with a crisp Obsidian Dark / Light Newsprint workspace shell, `BittuMascot` interactive companion, and tactile scroll-driven storytelling.  
 > **Tagline:** *Apna Model. Apna Dimaag. Apna AI.*
 
 ---
@@ -65,8 +65,8 @@ Saturated poster bands override `--bg`, `--s1`, `--s2`, `--t`, `--t2`, and `--li
 
 ## 4. Scroll-Driven Storytelling & Motion (`Cinematic.tsx` + `cinematic.css`)
 
-- **Core Components (`frontend/web/src/components/ui/Cinematic.tsx`):**
-  - **Hero Opening & Dispatch Console (`PadminiDriveInHero` + `LineMaskReveal` + `useTypewriter`):** One-time Kaali-Peeli entrance drive (`cx-taxi-arrive` `1.2s`), suspension settle (`cx-taxi-brake-rock`), wheel rotation (`cx-wheel-roll`), masked headline wipe (`cx-line-mask`), and interactive prompt switcher (`01 HINGLISH`, `02 CODE GUARD`, `03 TOOL CATCH`) with `Drop meter` mechanical flag lever.
+- **Core Components (`frontend/web/src/components/ui/Cinematic.tsx` & `LandingPage.tsx`):**
+  - **Hero Opening & Interactive Stage (`LandingPage.tsx` + `BittuMascot` + `LineMaskReveal`):** One-time Kaali-Peeli entrance drive (`cx-taxi-arrive` `1.2s`), suspension settle (`cx-taxi-brake-rock`), wheel rotation (`cx-wheel-roll`), masked headline wipe (`cx-line-mask`), and an interactive `Bittu` mascot + live local chat showcase with starter prompts and 3D hardware-free visual telemetry.
   - **`ParallaxLayer`:** Continuous `requestAnimationFrame` scroll parallax (`speed`, `maxOffset`, `scaleEnd`, dampened to `0.35x` on viewports `< 768px`).
   - **`ScrollDriftTrack`:** Opposite horizontal scroll-scrubbed marquee bands (`direction="left" | "right"`).
   - **`useSectionScrollProgress` + `ScrollVault3D`:** Sticky dual-column `01`–`04` storytelling section paired with a live 3D exploded layer stack (`translateZ` + `rotateX`/`rotateY` scrubbed `0%–100%`).
@@ -92,9 +92,9 @@ Saturated poster bands override `--bg`, `--s1`, `--s2`, `--t`, `--t2`, and `--li
 
 | Route | Component / Purpose |
 | :--- | :--- |
-| `/` | Unauthenticated: `LandingPage` (Bambai Broadsheet storytelling). Authenticated (`HomeApp`): `GlassIrisNavRail` + `GlassIrisTopBar` framing `ChatView`, `WorkspaceView` (Memories + Hybrid RAG + Agent Planner), and `SettingsView`. |
-| `/login`, `/signup`, `/auth` | `AuthScreen` — Email/Password, Phone SMS OTP, and Google OAuth with UID security assurances and sticky editorial rail. |
-| `/privacy`, `/terms`, `/data-deletion`, `/ownership` | `LegalPageShell` — GDPR/Indian DPDP & ownership policy pages. |
+| `/` | Unauthenticated: `LandingPage` (Bambai Broadsheet + interactive `Bittu` chat preview). Authenticated (`HomeApp`): `GlassIrisNavRail` + `WorkspaceSidebar` + `GlassIrisTopBar` framing **`ChatView`**, **`PersonasView`**, **`AppsView`** (Discover Carousel, Models, Tools, Encrypted Plugins & Skill Dojo), **`LibraryView`** (full-canvas Docs/Slides/Sheets/Design/Whiteboard + extracted code cards), **`WorkspaceView`** (Memories + Hybrid RAG + 13-Tool Agent Actions), scrollable **`SettingsView`** (Appearance accent/size/comfort/hide-mascot controls + offline SVG TOTP MFA), and **`CommandPaletteModal`** (`Ctrl/⌘ + Shift + K`). |
+| `/login`, `/signup`, `/auth` | `AuthScreen` — Email/Password, Phone SMS OTP, Google OAuth, and 1-click Demo Profile sign-in with UID security assurances. |
+| `/privacy`, `/terms`, `/data-deletion`, `/ownership`, `/security` | `LegalPageShell` — GDPR/Indian DPDP, security architecture, and ownership policy pages. |
 | `/thank-you` | Post-action confirmation route. |
 | Custom 404 | `not-found.tsx` with direct navigation back to `/`. |
 | SEO / Platform | `/robots.txt` (`robots.ts`), `/sitemap.xml` (`sitemap.ts`), `/manifest.webmanifest` (`manifest.ts`), `/opengraph-image.png`. |

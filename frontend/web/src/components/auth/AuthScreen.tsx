@@ -59,7 +59,7 @@ function evaluatePasswordStrength(pw: string): { label: string; score: number; h
 
 export function AuthScreen({ defaultMode = 'login' }: { defaultMode?: AuthMode }) {
   const router = useRouter();
-  const { user, isLoadingUser, setUser, setActiveView, localWorkstationAvailable, googleClientId } = useApp();
+  const { user, isLoadingUser, setUser, setActiveView, localWorkstationAvailable, googleClientId, startDemoProfile } = useApp();
 
   const [mode, setMode] = useState<AuthMode>(defaultMode);
   const [email, setEmail] = useState('');
@@ -492,45 +492,44 @@ export function AuthScreen({ defaultMode = 'login' }: { defaultMode?: AuthMode }
 
   return (
     <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-[var(--bg)] text-[var(--t)] overflow-x-clip">
-      {/* LEFT PANEL: STICKY ARCHITECTURAL BROADSHEET TICKET BOOTH & UID GATE */}
-      <aside className="lg:col-span-5 lg:sticky lg:top-0 lg:h-screen bg-[#111110] text-[#f7f3e8] border-b-2 lg:border-b-0 lg:border-r-2 border-[var(--line)] flex flex-col justify-between">
-        <div className="checker-strip" aria-hidden="true" />
+      {/* LEFT PANEL: QUIET OBSIDIAN AUTH RAIL */}
+      <aside className="lg:col-span-5 lg:sticky lg:top-0 lg:h-screen bg-[#0c0c0b] text-[#f7f3e8] border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col justify-between">
         <div className="flex-1 flex flex-col justify-between p-6 sm:p-10">
           <div className="flex items-center justify-between gap-3 animate-rise">
             <Link
               href="/"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-white/20 px-3 text-xs font-bold text-[#f6f4ef] hover:border-[#ffc619] hover:text-[#ffc619] btn-kinetic"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/15 bg-white/[0.03] px-4 text-xs font-semibold text-[#f6f4ef] hover:border-[#ffb800] hover:text-[#ffb800] transition-colors"
             >
               <ArrowLeft size={14} aria-hidden="true" />
               <span>Back to BANTAI</span>
             </Link>
 
-            <span className="cx-stamp inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider border border-[#ffc619] px-2.5 py-1 text-[#ffc619]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#3ce8a6]/30 bg-[#3ce8a6]/10 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#3ce8a6]">
               <span className="relative flex h-2 w-2 items-center justify-center" aria-hidden="true">
-                <span className="cx-beacon-ring absolute inline-flex h-full w-full rounded-full bg-[#5fe3b4]" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#5fe3b4]" />
+                <span className="cx-beacon-ring absolute inline-flex h-full w-full rounded-full bg-[#3ce8a6]" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#3ce8a6]" />
               </span>
-              <span>MH-01 · UID GATE</span>
+              <span>Local · UID Auth</span>
             </span>
           </div>
 
         <div key={mfaChallengeToken ? 'mfa' : mode} className="my-8 lg:my-0 space-y-6 animate-panel-swap">
           <div className="group flex items-center gap-4">
-            <span className="cx-emblem-hover">
+            <span className="cx-emblem-hover rounded-2xl border border-white/15 bg-[#141412] p-1.5">
               <AutoEmblem
                 variant="full"
-                size={64}
+                size={56}
                 alt="BANTAI brand logo"
-                className="border-2 border-[#ffc619]"
+                className="border-0"
               />
             </span>
             <div>
-              <p className="font-display text-xl font-black text-white">BANTAI Workspace</p>
-              <p className="text-xs font-mono text-[#ffc619]">Apna Model. Apna Dimaag.</p>
+              <p className="font-display text-xl font-extrabold text-white">BANTAI Workspace</p>
+              <p className="text-xs font-mono text-[#ffb800]">Apna Model. Apna Dimaag.</p>
             </div>
           </div>
 
-          <h1 className="font-display text-3xl sm:text-4xl font-black leading-tight text-white">
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold leading-tight tracking-tight text-white">
             {mfaChallengeToken
               ? 'Verify second factor'
               : mode === 'signup'
@@ -547,8 +546,8 @@ export function AuthScreen({ defaultMode = 'login' }: { defaultMode?: AuthMode }
             streaming session.
           </p>
 
-          {/* Architectural 3-Stage Live Authentication Pipeline */}
-          <div className="border-t border-b border-white/20 divide-y divide-white/15 pt-1">
+          {/* Quiet Rounded 3-Stage Authentication Indicator */}
+          <div className="rounded-2xl border border-white/[0.08] bg-[#141412]/80 divide-y divide-white/[0.06] overflow-hidden">
             {[
               {
                 num: '01',
@@ -572,27 +571,27 @@ export function AuthScreen({ defaultMode = 'login' }: { defaultMode?: AuthMode }
                   key={stage.title}
                   className={`flex items-center justify-between gap-3 px-4 py-3.5 transition-all duration-300 ${
                     lit
-                      ? 'border-l-4 border-l-[#ffb800] bg-[#1a1815]'
-                      : 'border-l-4 border-l-transparent opacity-60'
+                      ? 'bg-[#ffb800]/[0.06]'
+                      : 'opacity-55'
                   }`}
                 >
                   <div className="flex items-start gap-3">
                     <span
-                      className={`mt-0.5 font-mono text-xs font-black tabular-nums ${
+                      className={`mt-0.5 font-mono text-xs font-bold tabular-nums ${
                         lit ? 'text-[#ffb800]' : 'text-[#989083]'
                       }`}
                     >
                       {stage.num}
                     </span>
                     <div>
-                      <p className={`text-xs font-bold uppercase tracking-wider ${lit ? 'text-[#ffb800]' : 'text-[#c5bfb2]'}`}>
+                      <p className={`text-xs font-semibold uppercase tracking-wider ${lit ? 'text-[#ffb800]' : 'text-[#c5bfb2]'}`}>
                         {stage.title}
                       </p>
                       <p className="font-mono text-[11px] text-[#989083]">{stage.detail}</p>
                     </div>
                   </div>
                   <span
-                    className={`h-2 w-2 shrink-0 transition-colors ${
+                    className={`h-2 w-2 rounded-full shrink-0 transition-colors ${
                       lit ? 'bg-[#3ce8a6]' : 'bg-white/20'
                     }`}
                   />
@@ -621,15 +620,15 @@ export function AuthScreen({ defaultMode = 'login' }: { defaultMode?: AuthMode }
         </div>
       </aside>
 
-      {/* RIGHT PANEL: FOCUSED THEME-AWARE ARCHITECTURAL GATE */}
-      <main id="main-content" className="lg:col-span-7 flex flex-col justify-between p-4 sm:p-10 bg-[var(--bg)] text-[var(--t)]">
+      {/* RIGHT PANEL: QUIET ROUNDED AUTH CARD */}
+      <main id="main-content" className="lg:col-span-7 flex flex-col justify-between p-4 pb-24 sm:p-10 sm:pb-24 bg-[var(--bg)] text-[var(--t)]">
         <div className="flex items-center justify-between gap-3 animate-rise">
           <p className="text-xs font-semibold text-[var(--t2)]">
             {mode === 'signup' ? 'Already have a UID?' : 'New to BANTAI?'}{' '}
             <button
               type="button"
               onClick={() => switchMode(mode === 'signup' ? 'login' : 'signup')}
-              className="min-h-[44px] inline-flex items-center font-black underline text-[var(--t)] hover:text-[#2b3cff] dark:hover:text-[#ffb800] px-1"
+              className="min-h-[44px] inline-flex items-center font-bold underline text-[var(--t)] hover:text-[#ffb800] px-1"
             >
               {mode === 'signup' ? 'Sign In instead' : 'Create an account'}
             </button>
@@ -638,18 +637,18 @@ export function AuthScreen({ defaultMode = 'login' }: { defaultMode?: AuthMode }
         </div>
 
         <div className="my-auto py-5 mx-auto w-full max-w-md space-y-5 animate-rise-delay-1">
-          <div className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 sm:p-8 space-y-5 shadow-[6px_6px_0_var(--ink)]">
-            {/* Architectural Underline-Sliding 3-Tab Switcher (Phase 7D Recipe 02) */}
+          <div className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-8 space-y-5 shadow-[0_24px_64px_rgba(0,0,0,0.28)]">
+            {/* Spring-Sliding Pill 3-Tab Switcher */}
             {!mfaChallengeToken && mode !== 'forgot' && (
               <div
                 role="tablist"
                 aria-label="Authentication method"
-                className="relative grid grid-cols-3 border-b-2 border-[var(--line)] text-xs font-mono font-bold uppercase tracking-wider"
+                className="relative grid grid-cols-3 rounded-full border border-black/10 dark:border-white/[0.08] bg-[var(--bg)] p-1 text-xs font-mono font-semibold uppercase tracking-wider"
               >
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute -bottom-[2px] left-0 h-[3px] w-1/3 bg-[#ffb800] transition-transform duration-300 ease-out"
-                  style={{ transform: `translateX(${tabIndex * 100}%)` }}
+                  className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-full bg-[#ffb800] shadow-[0_2px_10px_rgba(255,184,0,0.25)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                  style={{ transform: `translate3d(${tabIndex * 100}%, 0, 0)` }}
                 />
                 {authTabs.map((tab, idx) => {
                   const selected = mode === tab.id;
@@ -663,8 +662,8 @@ export function AuthScreen({ defaultMode = 'login' }: { defaultMode?: AuthMode }
                       tabIndex={selected ? 0 : -1}
                       onClick={() => switchMode(tab.id)}
                       onKeyDown={e => handleTabKeyDown(e, idx)}
-                      className={`relative z-10 min-h-[44px] transition-colors ${
-                        selected ? 'text-[var(--t)] font-black' : 'text-[var(--t2)] hover:text-[var(--t)]'
+                      className={`relative z-10 min-h-[44px] rounded-full transition-colors ${
+                        selected ? 'text-[#111110] font-bold' : 'text-[var(--t2)] hover:text-[var(--t)]'
                       }`}
                     >
                       {tab.label}
@@ -1209,7 +1208,7 @@ export function AuthScreen({ defaultMode = 'login' }: { defaultMode?: AuthMode }
                 type="submit"
                 disabled={submitting}
                 aria-busy={submitting}
-                className="cx-btn btn-shimmer w-full min-h-[48px] py-2.5 border-2 border-[#111110] bg-[#2b3cff] hover:bg-[#1e2cd4] text-white text-sm font-black uppercase tracking-wider disabled:opacity-50 flex items-center justify-center gap-2 shadow-[4px_4px_0_#111110]"
+                className="btn-shimmer w-full min-h-[48px] py-2.5 rounded-full bg-[#ffb800] hover:bg-[#ffc933] text-[#111110] text-xs font-bold uppercase tracking-wider disabled:opacity-50 flex items-center justify-center gap-2 transition-colors"
               >
                 {submitting && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
                 <span>
@@ -1263,6 +1262,33 @@ export function AuthScreen({ defaultMode = 'login' }: { defaultMode?: AuthMode }
                     <span>Continue with Google (Configure Client ID)</span>
                   </button>
                 )}
+
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={async () => {
+                    setError(null);
+                    setSubmitting(true);
+                    try {
+                      await startDemoProfile();
+                      showToast({
+                        title: 'Demo Profile loaded — Aarav Sharma',
+                        description: 'Pre-seeded chats, Skills, Projects & Memory ready.',
+                        variant: 'success',
+                        durationMs: 2800
+                      });
+                      router.push('/');
+                    } catch (err) {
+                      setError((err as Error).message || 'Demo profile unavailable.');
+                    } finally {
+                      setSubmitting(false);
+                    }
+                  }}
+                  className="w-full min-h-[44px] rounded-lg bg-[#a6e275]/15 hover:bg-[#a6e275]/25 border border-[#a6e275]/45 text-[#2f6f1e] dark:text-[#a6e275] text-xs font-bold flex items-center justify-center gap-2 btn-kinetic"
+                >
+                  <ShieldCheck size={14} aria-hidden="true" />
+                  <span>Try Demo Profile (Preloaded Chats &amp; Skills)</span>
+                </button>
 
                 {localWorkstationAvailable && (
                   <button

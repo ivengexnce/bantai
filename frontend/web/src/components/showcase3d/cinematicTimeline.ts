@@ -1,346 +1,248 @@
 import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { CameraController } from './cameraController';
 import { StudioLighting } from './lightingRig';
 import { BantaiProductModel } from './productModel';
 
-if (typeof window !== 'undefined') {
-  gsap.registerPlugin(ScrollTrigger);
-}
+export type WorkspaceMode = 'chat' | 'code' | 'vault';
 
-export interface FilmChapter {
-  index: number;
+export interface WorkspaceModeSpec {
+  id: WorkspaceMode;
   label: string;
-  tag: string;
-  title: string;
-  caption: string;
-  seekAt: number;
+  greeting: string;
+  subtitle: string;
+  accentHex: string;
+  rgb: [number, number, number];
+  azimuth: number;
+  sessions: string[];
+  samplePrompt: string;
+  sampleReply: string;
+  quickChips: Array<{ label: string; prompt: string; reply: string }>;
 }
 
-export const FILM_CHAPTERS: FilmChapter[] = [
+export const WORKSPACE_MODES: WorkspaceModeSpec[] = [
   {
-    index: 0,
-    label: 'profile',
-    tag: 'ACT 01 // HERO PROFILE',
-    title: 'Anodized Aluminum & Sapphire Dial',
-    caption:
-      'CNC-milled dark aluminum chassis with a Taxi Marigold brass belt and optical sapphire OLED telemetry visor.',
-    seekAt: 0
+    id: 'chat',
+    label: 'Chat',
+    greeting: "Hey, I'm BANTAI",
+    subtitle: 'Local Hinglish, Hindi & English AI running privately on Ollama.',
+    accentHex: '#ffb800',
+    rgb: [1.0, 0.72, 0.0],
+    azimuth: 0.16,
+    sessions: ['DPDP Act Hinglish guide', 'Prepare interview prep notes', 'Summarize sprint standup'],
+    samplePrompt: 'DPDP Act 2023 ko 2 simple Hinglish lines mein samjhao.',
+    sampleReply:
+      'Har user ko clear notice milna chahiye ki uska personal data kyu liya ja raha hai, aur woh Settings se kabhi bhi consent withdraw ya account wipe kar sakta hai.',
+    quickChips: [
+      {
+        label: 'Explain DPDP',
+        prompt: 'Explain DPDP Act 2023 user consent in Hinglish.',
+        reply:
+          'Users get plain-language notices, explicit consent toggles, and one-click export or full UID wipe right inside Settings.'
+      },
+      {
+        label: 'Draft reply',
+        prompt: 'Draft a polite sprint update for the product team.',
+        reply:
+          'Update: Local Ollama 3B/7B chat streaming and Firestore UID isolation passed all checks; Android companion sync is ready for review.'
+      }
+    ]
   },
   {
-    index: 1,
-    label: 'macro',
-    tag: 'ACT 02 // SAPPHIRE MACRO',
-    title: 'Zero-Egress Prompt Telemetry',
-    caption:
-      'Live Ollama 11434 local weights inference inside a high-contrast instrument visor — ₹0.00 external API billing.',
-    seekAt: 0.28
+    id: 'code',
+    label: 'Code',
+    greeting: 'What can I help build?',
+    subtitle: 'Fix bugs, review queries, and run guarded terminal steps locally.',
+    accentHex: '#3ce8a6',
+    rgb: [0.235, 0.91, 0.65],
+    azimuth: -0.22,
+    sessions: ['Fix UID filter in tasks API', 'Add HttpOnly CSRF middleware', 'Refactor SSE reconnect loop'],
+    samplePrompt: 'Show a safe MongoDB update filter verifying session UID ownership.',
+    sampleReply:
+      'Query with { _id: taskId, userId: req.user.userId } using the verified server session UID so cross-user writes always fail safely.',
+    quickChips: [
+      {
+        label: 'Check UID filter',
+        prompt: 'Verify Firestore rule for private user memory.',
+        reply:
+          'match /users/{userId}/{doc=**} allows read/write strictly when request.auth != null && request.auth.uid == userId.'
+      },
+      {
+        label: 'Test SSE stream',
+        prompt: 'Check Ollama localhost latency budget.',
+        reply:
+          'BANTAI Lite (qwen2.5:3b) streams at ~2200 ch/s in 4 GB RAM, while Pro (qwen2.5:7b) handles multi-file reasoning locally.'
+      }
+    ]
   },
   {
-    index: 2,
-    label: 'explode',
-    tag: 'ACT 03 // SILICON EXPLODE',
-    title: 'Sovereign Neural Die Architecture',
-    caption:
-      'Three-layer thermal vapor chamber splits open to reveal the local quantized weights core & encrypted UID bus.',
-    seekAt: 0.56
-  },
-  {
-    index: 3,
-    label: 'meter',
-    tag: 'ACT 04 // METER DOWN',
-    title: 'Mechanical Dispatch Active',
-    caption:
-      'The signature Kaali-Peeli mechanical meter drops flat, locking local execution mode and activating emerald telemetry.',
-    seekAt: 0.82
+    id: 'vault',
+    label: 'Vault',
+    greeting: 'Ask across your private docs',
+    subtitle: 'Upload PDFs or Markdown notes to /users/{uid} with human approval gates.',
+    accentHex: '#60a5fa',
+    rgb: [0.376, 0.647, 0.98],
+    azimuth: 0.28,
+    sessions: ['hybrid_rag.pdf (1.4 MB)', 'architecture_notes.md', 'Action gate audit log'],
+    samplePrompt: 'Hold sensitive actions until I approve arguments.',
+    sampleReply:
+      'Prepared email parameters inside Workspace Actions. Holding execution at requires_approval until you click Approve & Execute.',
+    quickChips: [
+      {
+        label: 'Inspect gate',
+        prompt: 'Why did my agent pause step 2?',
+        reply:
+          'External actions like sending emails halt at the Human Authorization Gate so you can inspect JSON arguments or verify with TOTP 2FA.'
+      },
+      {
+        label: 'Search PDF',
+        prompt: 'Find session revocation notes in architecture_notes.md.',
+        reply:
+          'Matched section 4.2: Disabling MFA or revoking sessions increments tokenVersion on the MongoDB UID so stale cookies fail cleanly.'
+      }
+    ]
   }
 ];
 
-export interface CreateCinematicTimelineOptions {
-  containerEl: HTMLElement;
+export interface CreateMascotControllerOptions {
   product: BantaiProductModel;
   cameraCtrl: CameraController;
   lighting: StudioLighting;
   reducedMotion: boolean;
-  onChapterChange: (idx: number) => void;
-  onProgressChange: (progress: number) => void;
-  onMeterTrigger: (down: boolean) => void;
-  onPlayStateChange: (playing: boolean) => void;
 }
 
 export interface TimelineController {
-  play: () => void;
-  pause: () => void;
-  replay: () => void;
-  seekChapter: (idx: number) => void;
-  setScrollScrubMode: (enabled: boolean) => void;
+  setMode: (mode: WorkspaceMode) => void;
+  triggerReaction: () => void;
+  setPointerLook: (nx: number, ny: number) => void;
+  setTypingActive: (typing: boolean) => void;
   destroy: () => void;
 }
 
-export function createCinematicTimeline(opts: CreateCinematicTimelineOptions): TimelineController {
-  const {
-    containerEl,
-    product,
-    cameraCtrl,
-    lighting,
-    reducedMotion,
-    onChapterChange,
-    onProgressChange,
-    onMeterTrigger,
-    onPlayStateChange
-  } = opts;
+export function createMascotController(opts: CreateMascotControllerOptions): TimelineController {
+  const { product, cameraCtrl, lighting, reducedMotion } = opts;
+  let isTyping = false;
 
-  let scrollTriggerInstance: ScrollTrigger | null = null;
-  let lastChapter = -1;
-  let lastMeterDown = false;
-
-  const syncDerivedState = (progress: number) => {
-    onProgressChange(progress);
-
-    let nextChapter = 0;
-    for (let i = FILM_CHAPTERS.length - 1; i >= 0; i--) {
-      if (progress >= FILM_CHAPTERS[i].seekAt - 0.01) {
-        nextChapter = i;
-        break;
-      }
-    }
-    if (nextChapter !== lastChapter) {
-      lastChapter = nextChapter;
-      onChapterChange(nextChapter);
-    }
-
-    const shouldMeterBeDown = progress >= 0.78;
-    if (shouldMeterBeDown !== lastMeterDown) {
-      lastMeterDown = shouldMeterBeDown;
-      onMeterTrigger(shouldMeterBeDown);
-    }
-  };
-
-  const tl = gsap.timeline({
-    paused: true,
-    repeat: reducedMotion ? 0 : -1,
-    repeatDelay: 1.6,
-    onUpdate: () => syncDerivedState(tl.progress()),
-    onStart: () => onPlayStateChange(true),
-    onComplete: () => onPlayStateChange(false)
-  });
-
+  // Periodic natural eye blink
+  let blinkInterval: ReturnType<typeof setInterval> | null = null;
   if (!reducedMotion) {
-    // Stage 1: Dramatic Hero Sweep (0s -> 3.0s)
-    tl.to(
-      cameraCtrl.rig,
-      {
-        azimuth: -0.35,
-        elevation: 0.42,
-        distance: 3.35,
-        fov: 35,
-        duration: 3.0,
+    blinkInterval = setInterval(() => {
+      gsap.to([product.leftEye.scale, product.rightEye.scale], {
+        y: 0.14,
+        duration: 0.08,
+        yoyo: true,
+        repeat: 1,
         ease: 'power2.inOut'
-      },
-      0
-    );
-    tl.to(
-      product.root.rotation,
-      { y: 0.28, duration: 3.0, ease: 'sine.inOut' },
-      0
-    );
-
-    // Stage 2: Sapphire Visor Macro Dolly-In (3.0s -> 6.0s)
-    tl.to(
-      cameraCtrl.rig,
-      {
-        azimuth: 0.14,
-        elevation: 0.52,
-        distance: 2.35,
-        fov: 28,
-        targetX: 0.05,
-        targetY: 0.18,
-        targetZ: 0.18,
-        duration: 3.0,
-        ease: 'expo.inOut'
-      },
-      3.0
-    );
-    tl.to(
-      lighting.rimLight,
-      { intensity: 38, duration: 2.5, ease: 'sine.inOut' },
-      3.2
-    );
-
-    // Stage 3: Precision 3-Layer Silicon Core Explode (6.0s -> 9.0s)
-    tl.to(
-      cameraCtrl.rig,
-      {
-        azimuth: 0.78,
-        elevation: 0.46,
-        distance: 3.85,
-        fov: 36,
-        targetX: 0,
-        targetY: 0.22,
-        targetZ: 0,
-        duration: 2.6,
-        ease: 'power3.inOut'
-      },
-      6.0
-    );
-    tl.to(product.visorGroup.position, { y: 0.62, duration: 2.1, ease: 'power3.out' }, 6.1);
-    tl.to(product.coreLayerTop.position, { y: 0.42, duration: 2.1, ease: 'power3.out' }, 6.2);
-    tl.to(product.coreLayerMid.position, { y: 0.24, duration: 2.1, ease: 'power3.out' }, 6.25);
-    tl.to(product.coreLayerBottom.position, { y: -0.22, duration: 2.1, ease: 'power3.out' }, 6.3);
-    tl.to(product.shaderUniforms.uPulse, { value: 1.0, duration: 1.8, ease: 'sine.inOut' }, 6.2);
-
-    // Stage 4: Reassembly + Signature Meter Drop Finale (9.0s -> 11.4s)
-    tl.to(product.visorGroup.position, { y: 0, duration: 1.2, ease: 'power3.inOut' }, 9.0);
-    tl.to(product.coreLayerTop.position, { y: 0.09, duration: 1.2, ease: 'power3.inOut' }, 9.05);
-    tl.to(product.coreLayerMid.position, { y: 0.045, duration: 1.2, ease: 'power3.inOut' }, 9.05);
-    tl.to(product.coreLayerBottom.position, { y: 0, duration: 1.2, ease: 'power3.inOut' }, 9.05);
-    tl.to(product.shaderUniforms.uPulse, { value: 0.35, duration: 1.2 }, 9.1);
-
-    tl.to(
-      cameraCtrl.rig,
-      {
-        azimuth: 0.56,
-        elevation: 0.38,
-        distance: 3.45,
-        fov: 35,
-        targetX: 0.22,
-        targetY: 0.12,
-        targetZ: 0.05,
-        duration: 1.8,
-        ease: 'power2.out'
-      },
-      9.1
-    );
-
-    // Drop the mechanical Taxi Marigold meter flag arm!
-    tl.to(
-      product.meterArmGroup.rotation,
-      { x: 0.85, duration: 0.55, ease: 'back.out(1.9)' },
-      9.55
-    );
-    tl.to(
-      product.meterFlagMat.color,
-      { r: 0.235, g: 0.91, b: 0.65, duration: 0.45 },
-      9.6
-    );
-    tl.to(
-      product.meterFlagMat.emissive,
-      { r: 0.235, g: 0.91, b: 0.65, duration: 0.45 },
-      9.6
-    );
-
-    // Return smoothly to hero home pose for seamless loop
-    tl.to(
-      [product.meterArmGroup.rotation],
-      { x: 0, duration: 0.65, ease: 'power2.inOut' },
-      11.0
-    );
-    tl.to(
-      product.meterFlagMat.color,
-      { r: 1, g: 0.18, b: 0.49, duration: 0.4 },
-      11.0
-    );
-    tl.to(
-      product.meterFlagMat.emissive,
-      { r: 1, g: 0.18, b: 0.49, duration: 0.4 },
-      11.0
-    );
-    tl.to(
-      cameraCtrl.rig,
-      {
-        azimuth: 0.42,
-        elevation: 0.36,
-        distance: 3.55,
-        fov: 36,
-        targetX: 0,
-        targetY: 0.08,
-        targetZ: 0,
-        duration: 1.1,
-        ease: 'power2.inOut'
-      },
-      11.1
-    );
-    tl.to(product.root.rotation, { y: 0, duration: 1.1, ease: 'power2.inOut' }, 11.1);
+      });
+    }, 4200);
   }
 
-  const play = () => {
-    gsap.killTweensOf(tl);
-    scrollTriggerInstance?.kill();
-    scrollTriggerInstance = null;
-    tl.play();
-    onPlayStateChange(true);
-  };
-
-  const pause = () => {
-    gsap.killTweensOf(tl);
-    tl.pause();
-    onPlayStateChange(false);
-  };
-
-  const replay = () => {
-    gsap.killTweensOf(tl);
-    scrollTriggerInstance?.kill();
-    scrollTriggerInstance = null;
-    tl.restart();
-    onPlayStateChange(true);
-  };
-
-  const seekChapter = (idx: number) => {
-    const ch = FILM_CHAPTERS[idx];
-    if (!ch) return;
-    gsap.killTweensOf(tl);
-    scrollTriggerInstance?.kill();
-    scrollTriggerInstance = null;
-    tl.pause();
-    onPlayStateChange(false);
-    if (reducedMotion) {
-      tl.progress(ch.seekAt);
-      syncDerivedState(ch.seekAt);
-      return;
-    }
-    gsap.to(tl, {
-      progress: ch.seekAt,
-      duration: 0.85,
-      ease: 'power3.out'
+  const setPointerLook = (nx: number, ny: number) => {
+    if (reducedMotion || isTyping) return;
+    gsap.to(product.headGroup.rotation, {
+      y: nx * 0.28,
+      x: -ny * 0.16,
+      duration: 0.45,
+      ease: 'power2.out',
+      overwrite: 'auto'
+    });
+    gsap.to(product.bodyGroup.rotation, {
+      y: nx * 0.08,
+      duration: 0.55,
+      ease: 'power2.out',
+      overwrite: 'auto'
     });
   };
 
-  const setScrollScrubMode = (enabled: boolean) => {
-    gsap.killTweensOf(tl);
-    scrollTriggerInstance?.kill();
-    scrollTriggerInstance = null;
-
-    if (!enabled) {
+  const setTypingActive = (typing: boolean) => {
+    if (typing === isTyping || reducedMotion) {
+      isTyping = typing;
       return;
     }
-
-    tl.pause();
-    onPlayStateChange(false);
-
-    scrollTriggerInstance = ScrollTrigger.create({
-      trigger: containerEl,
-      start: 'top 75%',
-      end: 'bottom 25%',
-      scrub: 0.85,
-      onUpdate: self => {
-        tl.progress(self.progress);
-      }
+    isTyping = typing;
+    gsap.to(product.headGroup.rotation, {
+      x: typing ? 0.2 : 0,
+      y: typing ? 0.05 : 0,
+      duration: 0.35,
+      ease: 'power2.out',
+      overwrite: 'auto'
     });
+    gsap.to(product.bodyGroup.rotation, {
+      x: typing ? 0.08 : 0,
+      duration: 0.4,
+      ease: 'power2.out',
+      overwrite: 'auto'
+    });
+  };
+
+  const triggerReaction = () => {
+    if (reducedMotion) return;
+    isTyping = false;
+    gsap.to(product.headGroup.rotation, { x: -0.05, duration: 0.22, yoyo: true, repeat: 1, ease: 'power2.out' });
+    gsap.to(product.bodyGroup.rotation, { x: 0, duration: 0.28, ease: 'power2.out' });
+    gsap.fromTo(
+      product.bodyGroup.position,
+      { y: 0 },
+      { y: 0.12, duration: 0.22, yoyo: true, repeat: 1, ease: 'power2.out' }
+    );
+    gsap.fromTo(
+      product.rightArm.rotation,
+      { z: 0 },
+      { z: 0.68, duration: 0.24, yoyo: true, repeat: 1, ease: 'back.out(2)' }
+    );
+    gsap.fromTo(
+      product.leftArm.rotation,
+      { z: 0 },
+      { z: -0.35, duration: 0.24, yoyo: true, repeat: 1, ease: 'power2.out' }
+    );
+    gsap.fromTo(
+      [product.leftEye.scale, product.rightEye.scale],
+      { x: 1, y: 1 },
+      { x: 1.08, y: 0.62, duration: 0.16, yoyo: true, repeat: 1, ease: 'power2.out' }
+    );
+  };
+
+  const setMode = (mode: WorkspaceMode) => {
+    const spec = WORKSPACE_MODES.find(m => m.id === mode) || WORKSPACE_MODES[0];
+    const [r, g, b] = spec.rgb;
+
+    gsap.to(product.eyeMat.color, { r, g, b, duration: 0.4 });
+    gsap.to(product.eyeMat.emissive, { r, g, b, duration: 0.4 });
+    gsap.to(product.headbandMat.color, { r, g, b, duration: 0.4 });
+    gsap.to(lighting.rimLight.color, { r, g, b, duration: 0.45 });
+
+    if (!reducedMotion) {
+      gsap.to(cameraCtrl.rig, {
+        azimuth: spec.azimuth,
+        duration: 0.75,
+        ease: 'power3.out'
+      });
+      triggerReaction();
+    }
   };
 
   const destroy = () => {
-    gsap.killTweensOf(tl);
-    scrollTriggerInstance?.kill();
-    scrollTriggerInstance = null;
-    tl.kill();
+    if (blinkInterval) clearInterval(blinkInterval);
+    gsap.killTweensOf([
+      product.bodyGroup.position,
+      product.bodyGroup.rotation,
+      product.headGroup.rotation,
+      product.leftEye.scale,
+      product.rightEye.scale,
+      product.leftArm.rotation,
+      product.rightArm.rotation,
+      product.eyeMat.color,
+      product.eyeMat.emissive,
+      product.headbandMat.color,
+      cameraCtrl.rig,
+      lighting.rimLight.color
+    ]);
   };
 
   return {
-    play,
-    pause,
-    replay,
-    seekChapter,
-    setScrollScrubMode,
+    setMode,
+    triggerReaction,
+    setPointerLook,
+    setTypingActive,
     destroy
   };
 }

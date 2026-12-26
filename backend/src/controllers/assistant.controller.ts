@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import crypto from 'crypto';
 import path from 'path';
+import { z } from 'zod';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { firebaseFirestoreService } from '../services/database/firebase.service';
 import { personalMemoryService } from '../services/memory/memory.service';
@@ -8,6 +9,10 @@ import { ragService } from '../services/rag/rag.service';
 import { extractTextFromPdfBase64, PdfExtractionError } from '../services/rag/pdf_extractor';
 import { agentPlannerService } from '../services/agent/planner.service';
 import { actionAuditService } from '../services/agent/audit.service';
+import {
+  connectorVaultService,
+  ExternalConnectorProvider
+} from '../services/connectors/connector_vault.service';
 import { syncTurnToLearningBuffer } from './chat.controller';
 import { sendInternalError, sendResourceError } from '../utils/security';
 import {
@@ -391,11 +396,30 @@ export class AssistantController {
         parsed.data.modifiedParameters,
         parsed.data.totpCode
       );
-      if (parsed.data.approved && plan.conversationId) {
+      if (plan.conversationId) {
         firebaseFirestoreService
           .findAssistantMessageByPlanStep(req.user!.userId, plan.conversationId, plan.planId, parsed.data.stepIndex)
           .then(async msg => {
-            if (msg) {
+            if (!msg) return;
+            const step = plan.steps[parsed.data.stepIndex];
+            const nextStatus = parsed.data.approved
+              ? step?.status === 'completed'
+                ? 'completed'
+                : 'failed'
+              : 'rejected';
+            await firebaseFirestoreService.updateMessageToolCallStatus(
+              req.user!.userId,
+              msg.id,
+              plan.planId,
+              parsed.data.stepIndex,
+              {
+                status: nextStatus,
+                ...(step?.result !== undefined ? { result: step.result } : {}),
+                ...(step?.error ? { error: step.error } : {}),
+                completedAt: new Date().toISOString()
+              }
+            );
+            if (parsed.data.approved) {
               await firebaseFirestoreService.updateMessageSignals(req.user!.userId, msg.id, { agentStepApproved: true });
               await syncTurnToLearningBuffer(req.user!.userId, msg.id);
             }
@@ -414,6 +438,96 @@ export class AssistantController {
       return res.json({ success: true, data: logs });
     } catch (err) {
       return sendInternalError(res, 'AssistantController.getAgentAuditLogs', err);
+    }
+  }
+
+  private parseProvider(raw: string): ExternalConnectorProvider | null {
+    return raw === 'github' || raw === 'notion' || raw === 'slack' ? raw : null;
+  }
+
+  async listConnectors(req: AuthenticatedRequest, res: Response) {
+    try {
+      const list = await connectorVaultService.listConnections(req.user!.userId);
+      return res.json({ success: true, data: list });
+    } catch (err) {
+      return sendInternalError(res, 'AssistantController.listConnectors', err);
+    }
+  }
+
+  async connectConnector(req: AuthenticatedRequest, res: Response) {
+    try {
+      const provider = this.parseProvider(req.params.provider);
+      if (!provider) {
+        return res.status(400).json({ success: false, error: 'Unsupported connector provider.' });
+      }
+      const parsed = z.object({ secret: z.string().trim().min(10).max(512) }).safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
+      }
+      const status = await connectorVaultService.connectProvider(req.user!.userId, provider, parsed.data.secret);
+      return res.json({ success: true, data: status });
+    } catch (err) {
+      return res.status(400).json({ success: false, error: (err as Error).message || 'Failed to verify connector.' });
+    }
+  }
+
+  async disconnectConnector(req: AuthenticatedRequest, res: Response) {
+    try {
+      const provider = this.parseProvider(req.params.provider);
+      if (!provider) {
+        return res.status(400).json({ success: false, error: 'Unsupported connector provider.' });
+      }
+      await connectorVaultService.disconnectProvider(req.user!.userId, provider);
+      return res.json({ success: true, data: { provider, connected: false } });
+    } catch (err) {
+      return sendInternalError(res, 'AssistantController.disconnectConnector', err);
+    }
+  }
+
+  async runConnectorAction(req: AuthenticatedRequest, res: Response) {
+    try {
+      const provider = this.parseProvider(req.params.provider);
+      if (!provider) {
+        return res.status(400).json({ success: false, error: 'Unsupported connector provider.' });
+      }
+      const parsed = z
+        .object({
+          action: z.string().trim().min(1).max(64),
+          params: z.record(z.unknown()).optional(),
+          approved: z.boolean().optional()
+        })
+        .safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
+      }
+      const isWrite =
+        parsed.data.action === 'create_issue' ||
+        parsed.data.action === 'comment_issue' ||
+        parsed.data.action === 'create_page' ||
+        parsed.data.action === 'post_message';
+      if (isWrite && !parsed.data.approved) {
+        return res.status(400).json({
+          success: false,
+          error: 'Explicit user confirmation (`approved: true`) is required for external write actions.'
+        });
+      }
+      const data = await connectorVaultService.executeAction(
+        req.user!.userId,
+        provider,
+        parsed.data.action,
+        parsed.data.params || {}
+      );
+      await actionAuditService.record({
+        userId: req.user!.userId,
+        toolName: `${provider}_connector`,
+        riskLevel: isWrite ? 'high' : 'low',
+        decision: isWrite ? 'approved' : 'auto_executed',
+        parametersSummary: `${parsed.data.action}(${Object.keys(parsed.data.params || {}).join(', ')})`,
+        outcome: 'success'
+      });
+      return res.json({ success: true, data });
+    } catch (err) {
+      return res.status(400).json({ success: false, error: (err as Error).message || 'Connector action failed.' });
     }
   }
 }

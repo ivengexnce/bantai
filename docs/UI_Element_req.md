@@ -23,7 +23,7 @@
 * **Welcome Screen with Suggested Prompts (Empty State)**
   * Brand Headline (*"Apna Model. Apna Dimaag. Apna AI."*) & Subheading
   * Suggested Prompt Cards (Clickable prompt cards with title & short description)
-  * Quick Local Model Cards (`Chhotu 3B`, `Bhai 7B` with brief capabilities & hardware info)
+  * Quick Local Model Cards (`BANTAI Lite 3B`, `BANTAI Pro 7B` with brief capabilities & hardware info)
 * **User & AI Message Bubbles**
   * Message Sender Label / Personality Tag & Timestamp
   * Rich Text & Markdown Rendering (Headings, bullet lists, inline emphasis)
@@ -41,7 +41,7 @@
   * Quick Personality Mode Toggle
   * Send Button
 * **Model Selector**
-  * Active Local Models: **Chhotu (3B)**, **Bhai (7B — Default)** *(plus room to scale if future models are added)*
+  * Active Local Models: **BANTAI Lite (3B)**, **BANTAI Pro (7B — Default)** *(legacy aliases supported)*
 * **Personality Selector**
   * **Balanced**, **Professional**, **Developer**, **Academic**
 * **Voice Input / Output**
@@ -59,7 +59,7 @@
 * **Welcome Header** (User Name, Avatar / Profile Summary, Quick Actions)
 * **Total Tokens Used** (Overall cumulative token counter)
 * **Remaining Tokens** (Remaining quota / compute budget indicator)
-* **Model-wise Token Usage** (Breakdown per model: `Chhotu`, `Bhai`)
+* **Model-wise Token Usage** (Breakdown per model: `Lite`, `Pro`)
 * **Input vs Output Token Statistics** (Prompt tokens vs generated response tokens comparison)
 * **Models Personally Trained** (Custom trained local model summary: version, base model, accuracy score, training loss, status)
 * **Token Usage Progress Bars** (Visual quota / usage meters per model & period)
@@ -89,19 +89,23 @@
 
 ---
 
-## 4. Autonomous Agent Workspace
+## 4. Autonomous Agent Workspace & Live Plugins
 
-* **Agent Queue Sidebar**
+* **Explore → Plugins & Skill Dojo (`BantaiExtrasViews.tsx`)**
+  * Discover carousel, model showcase cards, and daily workflow shortcuts
+  * Plugin directory with brand logos, category filters, and Skill Dojo rules (create, edit, URL/GitHub import)
+  * Live Encrypted App Connector modal (`GitHub`, `Notion`, `Slack`) for credential verification, read actions, and human-confirmed writes
+* **Agent Queue Sidebar & Chat Inline Cards (`WorkspaceView.tsx` & `ChatView.tsx`)**
   * New Agent Goal Input & Launch Button
   * Task List Cards (Task Name, Goal Preview, Step Count, Timestamp, Status: Running / Done / Needs Permission / Failed)
 * **Agent Execution Log**
   * Selected Task Header & Overall Status
   * Step-by-Step Execution Cards (Step Number, Tool Name, Input Parameters, Execution Output, Step Status)
   * Permission Trigger Button on Sensitive Steps
-* **Tool Authorization Gate Modal**
+* **Tool Authorization Gate (Modal & Inline Chat Card)**
   * Warning Header (Human-in-the-loop approval prompt)
-  * Tool Name, Action Description, and Parameters Preview
-  * Reject & Abort Button + Authorize / Approve Button
+  * Tool Name, Action Description, Optional 2FA Code, and Parameters/URL Result Preview
+  * Skip / Reject Button + Approve & Run Button
 
 ---
 
@@ -152,5 +156,6 @@
 * **Mobile Header** (App Title, Active Model & Personality Switcher)
 * **Chat Screen** (Message List + Input Bar + Send Button)
 * **Tasks Screen** (Add Task Input + Task Items with Status Label)
+* **Memory Screen** (Encrypted UID-isolated memory notes viewer & editor)
 * **Settings Screen** (Memory & Training Status Summary + Sign Out Button)
-* **Bottom Tab Navigation** (`Chat`, `Tasks`, `Settings`)
+* **Bottom Tab Navigation** (`Chat`, `Tasks`, `Memory`, `Settings`)

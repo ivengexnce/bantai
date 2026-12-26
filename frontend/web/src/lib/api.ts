@@ -4,6 +4,7 @@ import {
   FirestoreMessage,
   FirestoreMemory,
   FirestoreKnowledgeDoc,
+  FirestoreUserSkill,
   PersonalityMode,
   ChatStreamChunk,
   AgentExecutionPlan,
@@ -231,6 +232,20 @@ class ApiClient {
     });
   }
 
+  async startDemoSession(): Promise<{ user: SafeUserProfile }> {
+    return await this.request<{ user: SafeUserProfile }>('/auth/demo-session', {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+  }
+
+  async resetDemoSession(): Promise<{ reset: boolean }> {
+    return await this.request<{ reset: boolean }>('/auth/demo-reset', {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+  }
+
   async changePassword(
     currentPassword: string | undefined,
     newPassword: string
@@ -280,8 +295,20 @@ class ApiClient {
     });
   }
 
-  async getConversations(): Promise<FirestoreConversation[]> {
-    return await this.request<FirestoreConversation[]>('/chat/conversations');
+  async getConversations(includeArchived: boolean = false): Promise<FirestoreConversation[]> {
+    return await this.request<FirestoreConversation[]>(
+      `/chat/conversations${includeArchived ? '?includeArchived=1' : ''}`
+    );
+  }
+
+  async updateConversation(
+    conversationId: string,
+    updates: { title?: string; isArchived?: boolean; isPinned?: boolean }
+  ): Promise<FirestoreConversation> {
+    return await this.request<FirestoreConversation>(`/chat/conversations/${conversationId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates)
+    });
   }
 
   async createConversation(
@@ -335,6 +362,42 @@ class ApiClient {
     return true;
   }
 
+  async getUserSkills(): Promise<FirestoreUserSkill[]> {
+    return await this.request<FirestoreUserSkill[]>('/chat/skills');
+  }
+
+  async upsertUserSkill(payload: {
+    id?: string;
+    name: string;
+    desc?: string;
+    instruction: string;
+    enabled?: boolean;
+    sourceUrl?: string;
+    builtinKey?: string;
+  }): Promise<FirestoreUserSkill> {
+    return await this.request<FirestoreUserSkill>('/chat/skills', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async deleteUserSkill(skillId: string): Promise<boolean> {
+    await this.request(`/chat/skills/${skillId}`, { method: 'DELETE' });
+    return true;
+  }
+
+  async importSkillFromUrl(url: string): Promise<{
+    name: string;
+    desc: string;
+    instruction: string;
+    sourceUrl: string;
+  }> {
+    return await this.request('/chat/skills/import', {
+      method: 'POST',
+      body: JSON.stringify({ url })
+    });
+  }
+
   async streamMessage(
     conversationId: string,
     content: string,
@@ -342,7 +405,8 @@ class ApiClient {
     modelId: string,
     onChunk: (chunk: ChatStreamChunk) => void,
     signal?: AbortSignal,
-    regenerateOfMessageId?: string
+    regenerateOfMessageId?: string,
+    extraInstructions?: string
   ): Promise<void> {
     const res = await fetch(`${API_BASE}/chat/stream`, {
       method: 'POST',
@@ -354,7 +418,8 @@ class ApiClient {
         content,
         personalityMode,
         modelId,
-        ...(regenerateOfMessageId ? { regenerateOfMessageId } : {})
+        ...(regenerateOfMessageId ? { regenerateOfMessageId } : {}),
+        ...(extraInstructions ? { extraInstructions } : {})
       })
     });
 
@@ -491,6 +556,49 @@ class ApiClient {
 
   async getAgentAuditLogs(): Promise<ActionAuditEntry[]> {
     return await this.request<ActionAuditEntry[]>('/assistant/agent/audit');
+  }
+
+  async listConnectors(): Promise<
+    Array<{
+      provider: 'github' | 'notion' | 'slack';
+      connected: boolean;
+      accountLabel?: string;
+      maskedSecret?: string;
+      connectedAt?: string;
+    }>
+  > {
+    return await this.request('/assistant/connectors');
+  }
+
+  async connectConnector(provider: 'github' | 'notion' | 'slack', secret: string) {
+    return await this.request<{
+      provider: 'github' | 'notion' | 'slack';
+      connected: boolean;
+      accountLabel?: string;
+      maskedSecret?: string;
+      connectedAt?: string;
+    }>(`/assistant/connectors/${provider}/connect`, {
+      method: 'POST',
+      body: JSON.stringify({ secret })
+    });
+  }
+
+  async disconnectConnector(provider: 'github' | 'notion' | 'slack') {
+    return await this.request<{ provider: string; connected: boolean }>(`/assistant/connectors/${provider}`, {
+      method: 'DELETE'
+    });
+  }
+
+  async runConnectorAction(
+    provider: 'github' | 'notion' | 'slack',
+    action: string,
+    params: Record<string, unknown> = {},
+    approved = false
+  ) {
+    return await this.request<any>(`/assistant/connectors/${provider}/run`, {
+      method: 'POST',
+      body: JSON.stringify({ action, params, approved })
+    });
   }
 
   async getRuntimeGuide(): Promise<{

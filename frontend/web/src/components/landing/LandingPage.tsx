@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { APP_MODELS } from '../../lib/models';
 import { SITE_CONTACT } from '../../lib/site';
+import { useApp } from '../../context/AppContext';
 import { AutoEmblem } from '../auto/AutoEmblem';
 
 const BantaiProductStage = dynamic(
@@ -76,7 +77,7 @@ const DISPATCHES: Record<
   },
   security: {
     num: '02',
-    label: 'Code guard',
+    label: 'Code',
     tier: 'pro',
     prompt: 'Show a MongoDB filter checking UID ownership before updating a task.',
     reply:
@@ -85,7 +86,7 @@ const DISPATCHES: Record<
   },
   agent: {
     num: '03',
-    label: 'Tool catch',
+    label: 'Approvals',
     tier: 'pro',
     prompt: 'Draft a follow-up email and wait for approval.',
     reply:
@@ -154,103 +155,49 @@ action:  [Approve & Execute Step] | [Skip]`,
 const CAPABILITY_SLIDES: FocusFrameItem[] = [
   {
     id: 'bilingual',
-    tag: '01 // BILINGUAL ENGINE',
+    tag: '01 · Bilingual Engine',
     title: 'Natural Hinglish, Hindi & English',
     summary:
-      'Switch effortlessly between conversational Mumbai Hinglish, Devnagari Hindi, and crisp technical English across Balanced, Developer, Pro, and Academic personalities.',
-    spec: 'Routes to Ollama localhost:11434 · zero external prompt billing'
+      'Switch effortlessly between conversational Hinglish, Devnagari Hindi, and crisp technical English across Balanced, Developer, Pro, and Academic modes.',
+    spec: 'Runs via Ollama localhost:11434 · zero external prompt billing'
   },
   {
     id: 'identity',
-    tag: '02 // ZERO-TRUST IDENTITY',
+    tag: '02 · Zero-Trust Identity',
     title: 'Email, Phone OTP, Google & 2FA',
     summary:
-      'All sign-in providers resolve to one immutable MongoDB userId while phones and addresses stay encrypted at rest with AES-256-GCM.',
+      'Every sign-in method resolves to one encrypted MongoDB userId while phones and addresses stay AES-256-GCM encrypted at rest.',
     spec: 'HMAC-SHA256 lookups · HttpOnly cookies · optional TOTP 2FA'
   },
   {
     id: 'rag',
-    tag: '03 // LOCAL KNOWLEDGE RAG',
+    tag: '03 · Private Knowledge',
     title: 'PDF & Markdown Grounded Notes',
     summary:
-      'Upload PDF documents up to 1.4 MB or TXT/MD/JSON notes into your private /users/{uid} Firestore workspace for instant semantic retrieval.',
+      'Upload PDF documents up to 1.4 MB or TXT/MD/JSON notes into your private /users/{uid} Firestore workspace for instant retrieval.',
     spec: 'Strict UID rules · toggle personal memory anytime'
   },
   {
     id: 'gate',
-    tag: '04 // AGENTIC SAFETY',
+    tag: '04 · Agentic Safety',
     title: 'Human-in-the-Loop Tool Gate',
     summary:
-      'Every multi-step email, calendar, or high-risk task pauses cleanly with editable JSON arguments until you explicitly tap Approve & Execute.',
+      'Multi-step email, calendar, or high-risk tasks pause cleanly with editable JSON arguments until you tap Approve & Execute.',
     spec: 'Full execution audit log · zero silent autonomous side effects'
   },
   {
     id: 'android',
-    tag: '05 // MOBILE SYNC',
+    tag: '05 · Mobile Sync',
     title: 'Expo Android Offline Prompt Queue',
     summary:
-      'Draft conversations on Android without signal and automatically flush them against your paired BANTAI workstation backend on reconnect.',
+      'Draft conversations on Android without signal and automatically sync them with your workstation backend on reconnect.',
     spec: 'Monorepo @bantai/shared schemas across Web, API & Android'
   }
 ];
 
-function PadminiDriveInHero({ meterDown }: { meterDown: boolean }) {
-  return (
-    <div className="border-t-2 border-[var(--line)] bg-[#111110] px-4 py-2.5 flex items-center justify-between gap-3" aria-hidden="true">
-      <div className="relative flex-1 h-12 overflow-hidden flex items-end">
-        <div
-          className="absolute inset-x-0 bottom-1 h-[2px] opacity-65"
-          style={{ backgroundImage: 'repeating-linear-gradient(90deg, #ffb800 0 12px, transparent 12px 24px)' }}
-        />
-
-        <div className="cx-taxi-drive relative z-10 inline-flex items-end gap-2.5 pb-1">
-          <div className="cx-taxi-body">
-            <svg width="102" height="42" viewBox="0 0 136 56" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <rect x="40" y="6" width="38" height="3" fill="#ffb800" />
-              <path d="M26 25L36 9H80L94 25H26Z" fill="#1d1916" stroke="#f6f4ef" strokeWidth="1.4" />
-              <path d="M39 23L44 12H58V23H39Z" fill="#2b3cff" />
-              <path d="M62 12H77L86 23H62V12Z" fill="#3ce8a6" />
-              <path
-                d="M10 38V27C10 25 12 24 16 24H112C119 24 124 28 125 34V39H10Z"
-                fill="#ffb800"
-                stroke="#ffffff"
-                strokeWidth="1.6"
-              />
-              <rect x="26" y="28" width="7" height="4" fill="#14110f" />
-              <rect x="40" y="28" width="7" height="4" fill="#14110f" />
-              <rect x="54" y="28" width="7" height="4" fill="#14110f" />
-              <rect x="68" y="28" width="7" height="4" fill="#14110f" />
-              <rect x="82" y="28" width="7" height="4" fill="#14110f" />
-              <rect x="119" y="29" width="6" height="6" rx="1" fill={meterDown ? '#3ce8a6' : '#ffffff'} stroke="#14110f" strokeWidth="1.2" />
-              <rect x="6" y="36" width="122" height="4" rx="1.5" fill="#d6d2c9" stroke="#14110f" strokeWidth="1" />
-              <g className="cx-wheel-spin">
-                <circle cx="34" cy="43" r="8.5" fill="#14110f" stroke="#ffffff" strokeWidth="1.5" />
-                <line x1="34" y1="36" x2="34" y2="50" stroke="#ffb800" strokeWidth="1.4" />
-                <line x1="27" y1="43" x2="41" y2="43" stroke="#ffb800" strokeWidth="1.4" />
-                <circle cx="34" cy="43" r="2.6" fill="#ffb800" />
-              </g>
-              <g className="cx-wheel-spin">
-                <circle cx="98" cy="43" r="8.5" fill="#14110f" stroke="#ffffff" strokeWidth="1.5" />
-                <line x1="98" y1="36" x2="98" y2="50" stroke="#ffb800" strokeWidth="1.4" />
-                <line x1="91" y1="43" x2="105" y2="43" stroke="#ffb800" strokeWidth="1.4" />
-                <circle cx="98" cy="43" r="2.6" fill="#ffb800" />
-              </g>
-            </svg>
-          </div>
-          <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#ffb800] hidden sm:inline">
-            {meterDown ? 'METER RUNNING · ₹00.00 TOKEN API' : 'MH-01 · LOCAL ENGINE'}
-          </span>
-        </div>
-      </div>
-
-      <span className="font-mono text-[11px] font-black tabular-nums px-2 py-0.5 bg-[#ffb800] text-[#111110]">
-        {meterDown ? 'ACTIVE' : 'STAND BY'}
-      </span>
-    </div>
-  );
-}
-
 export function LandingPage() {
+  const { startDemoProfile } = useApp();
+  const [launchingDemo, setLaunchingDemo] = useState(false);
   const [dispatchKey, setDispatchKey] = useState<DispatchKey>('security');
   const [selectedTier, setSelectedTier] = useState<'lite' | 'pro'>('pro');
   const [replayNonce, setReplayNonce] = useState(0);
@@ -276,11 +223,19 @@ export function LandingPage() {
   const footerProgress = useElementEnterProgress(footerRef);
   const scrollActiveIdx = Math.min(STORY_STAGES.length - 1, Math.floor(sectionProgress * 3.95));
 
-  const { progress: scrollProgress, scrolledY } = useScrollMetrics();
+  const { scrolledY } = useScrollMetrics();
   const { showToast } = useToast();
-  const isCondensed = scrolledY > 64;
+  const isCondensed = scrolledY > 40;
   const showBackToTop = scrolledY > 680;
-  const [activeNavSection, setActiveNavSection] = useState<'how-it-works' | 'capabilities' | 'models' | ''>('');
+  const [activeNavSection, setActiveNavSection] = useState<'overview' | 'how-it-works' | 'capabilities' | 'models'>('overview');
+  const [hoveredNavKey, setHoveredNavKey] = useState<'overview' | 'how-it-works' | 'capabilities' | 'models' | 'security' | ''>('');
+  const navTrackRef = useRef<HTMLElement>(null);
+  const navItemRefs = useRef<Record<string, HTMLElement | null>>({});
+  const [slidingPill, setSlidingPill] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false
+  });
 
   useEffect(() => {
     const threshold = 180;
@@ -291,9 +246,35 @@ export function LandingPage() {
     } else if (pipelineSectionRef.current && pipelineSectionRef.current.getBoundingClientRect().top <= threshold) {
       setActiveNavSection('how-it-works');
     } else {
-      setActiveNavSection('');
+      setActiveNavSection('overview');
     }
   }, [scrolledY]);
+
+  const highlightedNavKey = hoveredNavKey || activeNavSection;
+
+  useEffect(() => {
+    const updatePill = () => {
+      const targetKey = highlightedNavKey;
+      const trackEl = navTrackRef.current;
+      const itemEl = targetKey ? navItemRefs.current[targetKey] : null;
+      if (!trackEl || !itemEl || itemEl.offsetWidth === 0) return;
+      setSlidingPill({
+        left: itemEl.offsetLeft,
+        width: itemEl.offsetWidth,
+        ready: true
+      });
+    };
+
+    const rafId = requestAnimationFrame(updatePill);
+    const ro = typeof ResizeObserver !== 'undefined' && navTrackRef.current ? new ResizeObserver(updatePill) : null;
+    if (ro && navTrackRef.current) ro.observe(navTrackRef.current);
+    window.addEventListener('resize', updatePill, { passive: true });
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener('resize', updatePill);
+    };
+  }, [highlightedNavKey]);
 
   const activeDispatch = DISPATCHES[dispatchKey];
   const typedReply = useTypewriter(activeDispatch.reply, `${dispatchKey}-${replayNonce}`);
@@ -335,64 +316,84 @@ export function LandingPage() {
   return (
     /* NOTE: overflow-x-clip keeps position:sticky working reliably while preventing horizontal scroll */
     <div className="min-h-screen w-full bg-[var(--bg)] text-[var(--t)] overflow-x-clip pb-20 md:pb-0">
-      {/* OPTION 1: FLOATING COMMAND PILL DOCK + CONTINUOUS SCROLL PROGRESS RAIL */}
-      <header className="sticky top-0 z-30 pt-2.5 sm:pt-3 pb-1.5 px-3 sm:px-6 pointer-events-none">
-        <div
-          className={`mx-auto transition-[max-width] duration-300 ${isCondensed ? 'max-w-6xl' : 'max-w-7xl'}`}
-        >
+      {/* CLEAN FLOATING FROSTED BAR WITH ANCHORED SMOOTH-SLIDING GLASS PILL */}
+      <header className="sticky top-0 z-30 pt-3 pb-1.5 px-3 sm:px-6 pointer-events-none">
+        <div className="mx-auto max-w-5xl">
           <div
             style={{
-              backgroundColor: 'color-mix(in srgb, var(--s1) 72%, transparent)',
+              backgroundColor: isCondensed
+                ? 'color-mix(in srgb, var(--s1) 82%, transparent)'
+                : 'color-mix(in srgb, var(--s1) 66%, transparent)',
               backdropFilter: 'blur(20px) saturate(160%)',
               WebkitBackdropFilter: 'blur(20px) saturate(160%)'
             }}
-            className={`pointer-events-auto relative rounded-full border-2 border-[var(--line)] shadow-[5px_5px_0_var(--ink)] overflow-hidden transition-all duration-200 px-3.5 sm:px-4 py-1.5 flex items-center justify-between gap-2 sm:gap-3 ${
-              isCondensed ? 'min-h-[60px]' : 'min-h-[68px]'
-            }`}
+            className="pointer-events-auto relative rounded-full border border-black/10 dark:border-white/[0.1] shadow-[0_12px_36px_rgba(0,0,0,0.22)] transition-colors duration-300 px-3 sm:px-4 py-1 min-h-[52px] flex items-center justify-between gap-2 sm:gap-4"
           >
-            {/* Left: Brand Lockup + Live Local Beacon */}
-            <div className="flex items-center gap-2.5 shrink-0 min-w-0">
-              <Link
-                href="/"
-                onClick={() => setMobileMenuOpen(false)}
-                className="group flex min-h-[44px] items-center gap-2.5 shrink-0"
-              >
-                <span className="cx-emblem-hover">
-                  <AutoEmblem size={28} alt="BANTAI brand logo" />
-                </span>
-                <span className="font-display text-base sm:text-lg font-black tracking-tight uppercase text-[var(--t)] group-hover:text-[#b45309] dark:group-hover:text-[#ffb800] transition-colors">
-                  BANTAI
-                </span>
-              </Link>
-
-              <span className="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-[#059669]/40 bg-[#10b981]/12 px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#065f46] dark:text-[#3ce8a6]">
-                <span className="relative flex h-2 w-2 items-center justify-center" aria-hidden="true">
-                  <span className="cx-beacon-ring absolute inline-flex h-full w-full rounded-full bg-[#10b981] dark:bg-[#3ce8a6]" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#10b981] dark:bg-[#3ce8a6]" />
-                </span>
-                <span>LOCAL</span>
-              </span>
-            </div>
-
-            {/* Center: Pill Capsule Track with Highlighted Active Pill */}
-            <nav
-              aria-label="Primary sections"
-              className="hidden md:flex items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--bg)] p-1 font-mono text-xs font-bold uppercase tracking-wider"
+            {/* Left: Clean Brand Lockup */}
+            <Link
+              href="/"
+              onClick={e => {
+                setMobileMenuOpen(false);
+                if (window.location.pathname === '/') {
+                  e.preventDefault();
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
+              className="group flex min-h-[44px] items-center gap-2.5 pl-1 shrink-0"
             >
+              <span className="cx-emblem-hover">
+                <AutoEmblem size={24} alt="BANTAI brand logo" />
+              </span>
+              <span className="font-display text-sm sm:text-base font-extrabold tracking-tight text-[var(--t)] group-hover:text-[#ffb800] transition-colors">
+                BANTAI
+              </span>
+            </Link>
+
+            {/* Center: Borderless Track with Smooth Anchored Sliding Pill */}
+            <nav
+              ref={navTrackRef}
+              aria-label="Primary sections"
+              onMouseLeave={() => setHoveredNavKey('')}
+              className="relative hidden md:flex items-center gap-0.5 p-0.5 text-[13px] font-medium"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-full bg-black/[0.08] dark:bg-white/[0.12] border border-black/[0.08] dark:border-white/[0.1] transition-[transform,width,opacity] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                style={{
+                  transform: `translate3d(${slidingPill.left}px, 0, 0)`,
+                  width: `${slidingPill.width}px`,
+                  opacity: slidingPill.ready ? 1 : 0
+                }}
+              />
               {[
-                { href: '#how-it-works', id: 'how-it-works', label: '01 Story' },
-                { href: '#capabilities', id: 'capabilities', label: '02 Focus' },
-                { href: '#models', id: 'models', label: '03 Weights' }
+                { href: '#main-content', id: 'overview' as const, label: 'Overview', topScroll: true },
+                { href: '#how-it-works', id: 'how-it-works' as const, label: 'Pipeline', topScroll: false },
+                { href: '#capabilities', id: 'capabilities' as const, label: 'Features', topScroll: false },
+                { href: '#models', id: 'models' as const, label: 'Weights', topScroll: false }
               ].map(item => {
-                const isCurrent = activeNavSection === item.id;
+                const isHighlighted = highlightedNavKey === item.id;
                 return (
                   <a
                     key={item.id}
+                    ref={el => {
+                      navItemRefs.current[item.id] = el;
+                    }}
                     href={item.href}
-                    className={`inline-flex min-h-[44px] items-center rounded-full px-3.5 transition-all duration-200 whitespace-nowrap ${
-                      isCurrent
-                        ? 'bg-[#ffb800] text-[#111110] font-black shadow-[2px_2px_0_var(--ink)]'
-                        : 'text-[var(--t2)] hover:text-[var(--t)] hover:bg-[var(--s2)]'
+                    onClick={
+                      item.topScroll
+                        ? e => {
+                            e.preventDefault();
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }
+                        : undefined
+                    }
+                    onMouseEnter={() => setHoveredNavKey(item.id)}
+                    onFocus={() => setHoveredNavKey(item.id)}
+                    onBlur={() => setHoveredNavKey('')}
+                    className={`relative z-10 inline-flex min-h-[44px] items-center rounded-full px-3.5 transition-colors duration-200 whitespace-nowrap ${
+                      isHighlighted
+                        ? 'text-[var(--t)] font-semibold'
+                        : 'text-[var(--t2)] hover:text-[var(--t)]'
                     }`}
                   >
                     {item.label}
@@ -400,28 +401,38 @@ export function LandingPage() {
                 );
               })}
               <Link
+                ref={el => {
+                  navItemRefs.current['security'] = el;
+                }}
                 href="/security"
-                className="inline-flex min-h-[44px] items-center rounded-full px-3.5 text-[var(--t2)] hover:text-[var(--t)] hover:bg-[var(--s2)] transition-all duration-200 whitespace-nowrap"
+                onMouseEnter={() => setHoveredNavKey('security')}
+                onFocus={() => setHoveredNavKey('security')}
+                onBlur={() => setHoveredNavKey('')}
+                className={`relative z-10 inline-flex min-h-[44px] items-center rounded-full px-3.5 transition-colors duration-200 whitespace-nowrap ${
+                  highlightedNavKey === 'security'
+                    ? 'text-[var(--t)] font-semibold'
+                    : 'text-[var(--t2)] hover:text-[var(--t)]'
+                }`}
               >
-                04 Security
+                Security
               </Link>
             </nav>
 
-            {/* Right: Theme Pill + Auth CTAs + Mobile Menu Trigger */}
+            {/* Right: Minimal Theme Pill + Clean Sign In + Primary CTA */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              <ThemeToggle className="!rounded-full" />
+              <ThemeToggle className="!rounded-full !border !border-black/15 dark:!border-white/15 !bg-transparent hover:!bg-black/5 dark:hover:!bg-white/[0.08] hover:!text-[var(--t)] !px-3" />
               <Link
                 href="/login"
-                className="cx-btn hidden sm:inline-flex min-h-[44px] items-center rounded-full px-3 text-xs font-bold uppercase tracking-wider text-[var(--t2)] hover:text-[var(--t)] hover:bg-[var(--s2)]"
+                className="hidden sm:inline-flex min-h-[44px] items-center rounded-full px-3 text-xs font-semibold text-[var(--t2)] hover:text-[var(--t)] hover:bg-black/5 dark:hover:bg-white/[0.06] transition-colors"
               >
                 Sign in
               </Link>
               <Link
                 href="/signup"
-                className="cx-btn btn-shimmer hidden sm:inline-flex min-h-[44px] items-center gap-1 rounded-full border-2 border-[#111110] bg-[#2b3cff] px-4 text-xs font-black uppercase tracking-wider text-white hover:bg-[#1e2cd4]"
+                className="btn-shimmer hidden sm:inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#ffb800] px-4 text-xs font-bold text-[#111110] hover:bg-[#ffc933] transition-colors"
               >
                 <span>Create UID</span>
-                <ArrowRight size={13} className="cx-nudge-right hidden lg:inline" aria-hidden="true" />
+                <ArrowRight size={13} className="hidden lg:inline" aria-hidden="true" />
               </Link>
               <button
                 type="button"
@@ -429,38 +440,30 @@ export function LandingPage() {
                 aria-expanded={mobileMenuOpen}
                 aria-controls="mobile-nav-sheet"
                 aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-                className="cx-btn md:hidden inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--line)] bg-[var(--s2)] text-[var(--t)] hover:border-[#ffb800]"
+                className="md:hidden inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-black/15 dark:border-white/15 bg-black/5 dark:bg-white/5 text-[var(--t)] hover:border-[#ffb800] transition-colors"
               >
                 {mobileMenuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
               </button>
             </div>
-
-            {/* Bottom Scroll-Progress Bar Integrated Cleanly Inside Pill Base */}
-            <div className="pointer-events-none absolute inset-x-9 bottom-[2px] h-[2.5px] rounded-full bg-black/15 dark:bg-white/15 overflow-hidden" aria-hidden="true">
-              <div
-                className="h-full w-full bg-[#ffb800] origin-left transition-transform duration-75"
-                style={{ transform: `scaleX(${Math.max(0.03, scrollProgress / 100)})` }}
-              />
-            </div>
           </div>
 
-          {/* Mobile Section Drawer Sheet */}
+          {/* Smooth Mobile Section Drawer Sheet */}
           {mobileMenuOpen && (
             <nav
               id="mobile-nav-sheet"
               aria-label="Mobile sections"
               style={{
-                backgroundColor: 'color-mix(in srgb, var(--s1) 82%, transparent)',
+                backgroundColor: 'color-mix(in srgb, var(--s1) 88%, transparent)',
                 backdropFilter: 'blur(20px) saturate(160%)',
                 WebkitBackdropFilter: 'blur(20px) saturate(160%)'
               }}
-              className="pointer-events-auto animate-panel-swap mt-2 rounded-2xl border-2 border-[var(--line)] p-3 shadow-[5px_5px_0_var(--ink)] md:hidden space-y-2"
+              className="pointer-events-auto animate-panel-swap mt-2 rounded-2xl border border-black/10 dark:border-white/15 p-3 shadow-[0_18px_40px_rgba(0,0,0,0.3)] md:hidden space-y-2"
             >
-              <div className="grid grid-cols-2 gap-2 font-mono text-xs font-bold uppercase tracking-wider">
+              <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
                 {[
-                  { href: '#how-it-works', id: 'how-it-works', label: '01 Story' },
-                  { href: '#capabilities', id: 'capabilities', label: '02 Focus' },
-                  { href: '#models', id: 'models', label: '03 Weights' }
+                  { href: '#how-it-works', id: 'how-it-works', label: 'Pipeline' },
+                  { href: '#capabilities', id: 'capabilities', label: 'Features' },
+                  { href: '#models', id: 'models', label: 'Weights' }
                 ].map(item => (
                   <a
                     key={item.id}
@@ -468,8 +471,8 @@ export function LandingPage() {
                     onClick={() => setMobileMenuOpen(false)}
                     className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border px-3 transition-colors ${
                       activeNavSection === item.id
-                        ? 'border-[#111110] bg-[#ffb800] text-[#111110] font-black'
-                        : 'border-[var(--line)] bg-[var(--bg)] text-[var(--t)] hover:border-[#ffb800]'
+                        ? 'border-[#ffb800] bg-[#ffb800] text-[#111110] font-bold'
+                        : 'border-black/15 dark:border-white/15 bg-[var(--bg)] text-[var(--t)] hover:border-[#ffb800]'
                     }`}
                   >
                     {item.label}
@@ -478,23 +481,23 @@ export function LandingPage() {
                 <Link
                   href="/security"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 text-[var(--t)] hover:border-[#ffb800]"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-black/15 dark:border-white/15 bg-[var(--bg)] px-3 text-[var(--t)] hover:border-[#ffb800]"
                 >
-                  04 Security
+                  Security
                 </Link>
               </div>
-              <div className="grid grid-cols-2 gap-2 border-t border-[var(--line)] pt-2">
+              <div className="grid grid-cols-2 gap-2 border-t border-black/10 dark:border-white/10 pt-2">
                 <Link
                   href="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 text-xs font-bold uppercase tracking-wider text-[var(--t)]"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-black/15 dark:border-white/15 bg-[var(--bg)] px-3 text-xs font-semibold uppercase tracking-wider text-[var(--t)]"
                 >
                   Sign in
                 </Link>
                 <Link
                   href="/signup"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl border-2 border-[#111110] bg-[#2b3cff] px-3 text-xs font-black uppercase tracking-wider text-white"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#ffb800] px-3 text-xs font-bold uppercase tracking-wider text-[#111110]"
                 >
                   Create UID
                 </Link>
@@ -505,120 +508,160 @@ export function LandingPage() {
       </header>
 
       <main id="main-content">
-        {/* ACT I: 3-LAYER HERO DEPTH PARALLAX (Pattern 1 + 4) */}
-        <section className="relative overflow-hidden border-b-2 border-[var(--line)] bg-[var(--bg)]">
-          {/* Layer 0: Deep Parallax Background Architectural Watermark & Blueprint */}
+        {/* ACT I: QUIET-LUXURY HERO + 3-CARD PRODUCT STRIP */}
+        <section className="relative overflow-hidden border-b border-black/10 dark:border-white/[0.08] bg-[var(--bg)]">
+          {/* Layer 0: Whisper-quiet parallax brand watermark */}
           <ParallaxLayer
-            speed={0.22}
-            maxOffset={120}
-            className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.045] select-none"
+            speed={0.18}
+            maxOffset={90}
+            className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.02] select-none"
           >
-            <span className="font-display text-[11rem] sm:text-[18rem] font-black uppercase tracking-tighter text-[var(--t)]">
-              MH·01
+            <span className="font-display text-[10rem] sm:text-[17rem] font-black uppercase tracking-tighter text-[var(--t)]">
+              BANTAI
             </span>
           </ParallaxLayer>
 
-          <div className="border-b border-[var(--line)] bg-[var(--s1)] relative z-10">
-            <div className="mx-auto max-w-7xl px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--t2)]">
-              <span>ISSUE 01 // MUMBAI LOCAL AI INSTRUMENT</span>
-              <span className="hidden sm:inline">OLLAMA 11434 · MONGODB AES-256 · FIRESTORE /USERS/&#123;UID&#125;</span>
-              <span className="text-[#ffb800]">₹0.00 EXTERNAL API BILLING</span>
-            </div>
-          </div>
+          <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 pt-7 pb-10 sm:pt-10 sm:pb-14">
+            {/* Editorial Split Hero Header */}
+            <ParallaxLayer speed={-0.1} maxOffset={56} scaleEnd={0.98}>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end">
+                <div className="lg:col-span-7 space-y-5">
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--t2)]">
+                    Local-First AI Workbench · Ollama 11434
+                  </p>
+                  <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.6rem] font-extrabold tracking-tight leading-[1.06] text-[var(--t)]">
+                    <LineMaskReveal lines={['Apna Model. Apna Dimaag.']} />
+                    <span className="text-[#ffb800]">Apna AI.</span>
+                  </h1>
 
-          <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 pt-7 pb-10 sm:pt-10 sm:pb-12">
-            {/* Layer 1: Parallax Display Headline commanding full width in one oversized line */}
-            <ParallaxLayer speed={-0.14} maxOffset={90} scaleEnd={0.96}>
-              <div
-                className="border-b-2 border-[var(--line)] pb-5 sm:pb-6"
-                style={{ containerType: 'inline-size' }}
-              >
-                <h1 className="font-display text-3xl sm:text-5xl lg:text-[clamp(2.35rem,4.55cqi,3.55rem)] lg:whitespace-nowrap font-black uppercase tracking-[-0.045em] leading-[1.0] text-[var(--t)]">
-                  <LineMaskReveal lines={['Apna Model. Apna Dimaag. Apna AI.']} />
-                </h1>
-              </div>
-            </ParallaxLayer>
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <MagneticLink
+                      href="/signup"
+                      className="btn-shimmer inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#ffb800] px-6 text-xs font-bold uppercase tracking-wider text-[#111110] hover:bg-[#ffc933] transition-colors"
+                    >
+                      <span>Set up BANTAI</span>
+                      <ArrowRight size={15} aria-hidden="true" />
+                    </MagneticLink>
 
-            {/* Layer 2: Spacious Split Grid with Single Primary CTA Hierarchy (Hick's Law + Phase 4B) */}
-            <ParallaxLayer speed={0.05} maxOffset={48}>
-              <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
-                <div className="lg:col-span-5 border-2 border-[var(--line)] bg-[var(--s1)] p-6 sm:p-8 flex flex-col justify-between gap-6">
-                  <div className="space-y-5">
-                    <p className="text-base sm:text-lg font-medium leading-relaxed text-[var(--t2)]">
-                      <strong className="font-bold text-[var(--t)]">Stop paying rent on every prompt.</strong> Run private
-                      Hinglish &amp; English AI on your own silicon, synced safely across web and Android.
-                    </p>
+                    <Link
+                      href="/login"
+                      className="inline-flex min-h-[48px] items-center rounded-full border border-black/15 dark:border-white/15 bg-[var(--s1)] px-5 text-xs font-semibold uppercase tracking-wider text-[var(--t)] hover:border-[#ffb800] transition-colors"
+                    >
+                      Sign in
+                    </Link>
 
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
-                      <MagneticLink
-                        href="/signup"
-                        className="cx-btn btn-shimmer inline-flex min-h-[48px] items-center gap-2 border-2 border-[#111110] bg-[#2b3cff] px-6 text-sm font-black uppercase tracking-wider text-white shadow-[5px_5px_0_#111110] hover:bg-[#1e2cd4]"
-                      >
-                        <span>Set up BANTAI</span>
-                        <ArrowRight size={16} className="cx-nudge-right" aria-hidden="true" />
-                      </MagneticLink>
+                    <button
+                      type="button"
+                      disabled={launchingDemo}
+                      onClick={async () => {
+                        setLaunchingDemo(true);
+                        try {
+                          await startDemoProfile();
+                        } catch {
+                          showToast({ title: 'Could not open demo profile', variant: 'error' });
+                        } finally {
+                          setLaunchingDemo(false);
+                        }
+                      }}
+                      className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[#a6e275]/50 bg-[#a6e275]/15 px-5 text-xs font-bold uppercase tracking-wider text-[#2f6f1e] dark:text-[#a6e275] hover:bg-[#a6e275]/25 transition-colors"
+                    >
+                      <span>{launchingDemo ? 'Opening Demo...' : 'Try Demo Profile'}</span>
+                    </button>
 
-                      <Link
-                        href="/login"
-                        className="cx-btn inline-flex min-h-[48px] items-center border-2 border-[var(--line)] bg-[var(--bg)] px-5 text-xs font-black uppercase tracking-wider text-[var(--t)] hover:border-[#ffb800]"
-                      >
-                        Sign in
-                      </Link>
-                    </div>
+                    <Link
+                      href="/login?mode=phone"
+                      className="inline-flex min-h-[44px] items-center px-2 font-mono text-[11px] text-[var(--t2)] underline underline-offset-4 hover:text-[var(--t)]"
+                    >
+                      Use Phone OTP
+                    </Link>
                   </div>
+                </div>
 
-                  <dl className="grid grid-cols-3 border-t border-[var(--line)] pt-4 gap-3 font-mono text-[11px]">
+                <div className="lg:col-span-5 space-y-4 lg:pb-1">
+                  <p className="text-base sm:text-lg font-normal leading-relaxed text-[var(--t2)]">
+                    <strong className="font-semibold text-[var(--t)]">Stop paying rent on every prompt.</strong> Run
+                    private Hinglish, Hindi, and English AI directly on your laptop, synced cleanly with an encrypted
+                    MongoDB UID across web and Android.
+                  </p>
+                  <dl className="grid grid-cols-3 border-t border-black/10 dark:border-white/[0.08] pt-4 gap-3 font-mono text-[11px]">
                     <div>
-                      <dt className="text-[var(--t2)] uppercase text-[9px]">Weights</dt>
-                      <dd className="font-bold text-[var(--t)] mt-0.5">Lite 3B · Pro 7B</dd>
+                      <dt className="text-[var(--t2)] uppercase text-[9px] tracking-wider">Weights</dt>
+                      <dd className="font-semibold text-[var(--t)] mt-0.5">Lite 3B · Pro 7B</dd>
                     </div>
                     <div>
-                      <dt className="text-[var(--t2)] uppercase text-[9px]">Sign-In</dt>
-                      <dd className="font-bold text-[var(--t)] mt-0.5">Google · OTP</dd>
+                      <dt className="text-[var(--t2)] uppercase text-[9px] tracking-wider">Identity</dt>
+                      <dd className="font-semibold text-[var(--t)] mt-0.5">AES-256 · OTP</dd>
                     </div>
                     <div>
-                      <dt className="text-[var(--t2)] uppercase text-[9px]">License</dt>
-                      <dd className="font-bold text-[var(--t)] mt-0.5">Apache 2.0</dd>
+                      <dt className="text-[var(--t2)] uppercase text-[9px] tracking-wider">Billing</dt>
+                      <dd className="font-semibold text-[#059669] dark:text-[#3ce8a6] mt-0.5">₹0.00 / token</dd>
                     </div>
                   </dl>
                 </div>
+              </div>
+            </ParallaxLayer>
 
-                {/* Signature Mechanical Kaali-Peeli Dispatch Console */}
-                <div className="lg:col-span-7 border-2 border-[var(--line)] flex flex-col justify-between bg-[#111110] text-[#f7f3e8]">
-                  <div className="p-5 sm:p-6 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-4">
-                      <div className="flex items-center gap-3.5">
-                        <svg width="34" height="34" viewBox="0 0 38 38" fill="none" aria-hidden="true" className="shrink-0">
-                          <rect x="3" y="29" width="20" height="3" fill="#ffb800" />
-                          <g
-                            style={{
-                              transform: meterDown ? 'rotate(-36deg)' : 'rotate(0deg)',
-                              transformOrigin: '14px 29px',
-                              transition: 'transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1)'
-                            }}
-                          >
-                            <line x1="14" y1="29" x2="14" y2="9" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" />
-                            <path d="M14 9H32V20H14V9Z" fill={meterDown ? '#3ce8a6' : '#ff2e7e'} stroke="#ffffff" strokeWidth="1.6" />
-                          </g>
-                        </svg>
-                        <div>
-                          <p className="font-mono text-xs font-black uppercase tracking-wider text-[#ffb800] tabular-nums">
-                            {meterDown ? 'METER DOWN · ₹ 00.00 / TOKEN' : 'FOR HIRE · LOCAL DISPATCH CONSOLE'}
-                          </p>
-                          <p className="text-[11px] font-mono text-[#c5bfb2]">
-                            Test real prompt routing before minting a UID
-                          </p>
-                        </div>
-                      </div>
+            {/* 3 Serene Product Preview Cards with Subtle BANTAI Mascot Peek */}
+            <ParallaxLayer speed={0.04} maxOffset={32}>
+              <div className="relative mt-7 sm:mt-9 grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-stretch">
+                {/* Signature subtle crest peek resting cleanly above Card 3 */}
+                <div
+                  aria-hidden="true"
+                  className="hidden lg:flex pointer-events-none absolute -top-10 right-8 z-20 rounded-2xl border border-black/10 dark:border-white/15 bg-[var(--s1)] p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.35)]"
+                >
+                  <AutoEmblem size={44} alt="" />
+                </div>
 
+                {/* Card 1: BANTAI Chat */}
+                <div className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-1">
+                    <h2 className="font-display text-lg font-bold text-[var(--t)]">Chat</h2>
+                    <p className="text-xs sm:text-[13px] leading-relaxed text-[var(--t2)]">
+                      Multilingual Hinglish, Hindi &amp; English workbench streaming straight from your GPU.
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-black/10 dark:border-white/[0.07] bg-[var(--bg)] p-3 space-y-2 text-xs">
+                    <div className="ml-auto max-w-[85%] rounded-xl bg-black/5 dark:bg-white/[0.06] px-3 py-1.5 text-[var(--t)]">
+                      Bhai React useEffect cleanup short mein samjha
+                    </div>
+                    <div className="max-w-[92%] rounded-xl border border-black/10 dark:border-white/[0.06] bg-[var(--s1)] px-3 py-1.5 text-[var(--t2)] leading-relaxed">
+                      Return a cleanup function so listeners &amp; timers clear cleanly before unmount — zero leaks.
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-full border border-black/10 dark:border-white/[0.08] bg-[var(--bg)] px-3.5 py-2 font-mono text-[11px] text-[var(--t2)]">
+                    <span>+ Message BANTAI</span>
+                    <span className="text-[#059669] dark:text-[#3ce8a6] font-semibold">3B / 7B</span>
+                  </div>
+                </div>
+
+                {/* Card 2: Interactive Prompt Preview */}
+                <div className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[#121210] text-[#f7f3e8] p-5 flex flex-col justify-between gap-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-display text-lg font-bold text-white">Code &amp; Agents</h2>
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-[#9b9588]">
+                        {meterDown ? 'Local Stream · ₹0.00 / token' : 'Local Weights · Live Preview'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setReplayNonce(n => n + 1)}
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-white/15 px-3 font-mono text-[11px] font-semibold uppercase text-[#ffb800] hover:border-[#ffb800]/50 transition-colors"
+                      >
+                        <RotateCcw size={12} aria-hidden="true" />
+                        <span>Replay</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
                           setMeterDown(m => {
                             const next = !m;
                             showToast({
-                              title: next ? 'Meter Dropped — Dispatch Active' : 'Meter Reset — Stand By',
-                              description: 'Routing sample locally through Ollama.',
+                              title: next ? 'Local Stream Pinned' : 'Live Preview Ready',
+                              description: 'Routing sample locally through Ollama 11434.',
                               variant: 'info',
                               durationMs: 2400
                             });
@@ -627,147 +670,160 @@ export function LandingPage() {
                           setReplayNonce(n => n + 1);
                         }}
                         aria-pressed={meterDown}
-                        className="cx-btn btn-shimmer min-h-[46px] border-2 border-white bg-[#ffb800] px-4 font-mono text-xs font-black uppercase tracking-wider text-[#111110]"
+                        className={`inline-flex min-h-[44px] items-center rounded-full px-3.5 font-mono text-[11px] font-bold uppercase transition-colors ${
+                          meterDown
+                            ? 'bg-[#3ce8a6]/15 text-[#3ce8a6] border border-[#3ce8a6]/35'
+                            : 'bg-[#ffb800] text-[#111110] hover:bg-[#ffc933]'
+                        }`}
                       >
-                        {meterDown ? 'Meter Up' : 'Drop meter'}
+                        {meterDown ? 'Active' : 'Run Sample'}
                       </button>
-                    </div>
-
-                    <div
-                      role="tablist"
-                      aria-label="Sample prompts"
-                      className="grid grid-cols-3 border border-white/25 divide-x divide-white/25"
-                    >
-                      {dispatchTabs.map((key, idx) => (
-                        <button
-                          key={key}
-                          type="button"
-                          role="tab"
-                          data-dispatch-tab={key}
-                          aria-selected={dispatchKey === key}
-                          tabIndex={dispatchKey === key ? 0 : -1}
-                          onKeyDown={e => handleDispatchTabKeyDown(e, idx)}
-                          onClick={() => chooseDispatch(key)}
-                          className={`min-h-[46px] px-2 font-mono text-xs font-bold uppercase tracking-wider transition-colors ${dispatchKey === key
-                            ? 'bg-[#ffb800] text-[#111110] font-black'
-                            : 'bg-transparent text-[#c5bfb2] hover:text-white'
-                            }`}
-                        >
-                          <span className="hidden sm:inline opacity-60 mr-1">{DISPATCHES[key].num}</span>
-                          {DISPATCHES[key].label}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#c5bfb2]">
-                        <span className="inline-flex items-center gap-1.5 text-[#3ce8a6] font-bold">
-                          <Lock size={12} aria-hidden="true" /> MongoDB UID
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 text-[#ffb800] font-bold">
-                          <Cpu size={12} aria-hidden="true" /> {activeDispatch.tier === 'lite' ? 'Lite 3B' : 'Pro 7B'}
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 text-white font-bold">
-                          <Database size={12} aria-hidden="true" /> Firestore Sync
-                        </span>
-                      </div>
-
-                      <p className="border-l-2 border-[#ffb800] bg-[#1a1815] px-3 py-2 font-mono text-xs text-[#3ce8a6]">
-                        &gt; {activeDispatch.prompt}
-                      </p>
-
-                      <p
-                        aria-live="polite"
-                        className="min-h-[88px] border border-white/15 bg-[#080807] p-3.5 text-sm leading-relaxed text-[#f7f3e8]"
-                      >
-                        {typedReply}
-                        <span className="cx-caret" aria-hidden="true" />
-                      </p>
-
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#c5bfb2]">
-                          Local execution · Zero third-party API egress
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setReplayNonce(n => n + 1)}
-                          className="cx-btn inline-flex min-h-[46px] items-center gap-1.5 border border-white/25 px-3 font-mono text-xs font-bold uppercase text-[#ffb800] hover:border-[#ffb800]"
-                        >
-                          <RotateCcw size={12} aria-hidden="true" />
-                          <span>Replay</span>
-                        </button>
-                      </div>
                     </div>
                   </div>
 
-                  <PadminiDriveInHero meterDown={meterDown} />
+                  <div
+                    role="tablist"
+                    aria-label="Sample prompts"
+                    className="grid grid-cols-3 gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1"
+                  >
+                    {dispatchTabs.map((key, idx) => (
+                      <button
+                        key={key}
+                        type="button"
+                        role="tab"
+                        data-dispatch-tab={key}
+                        aria-selected={dispatchKey === key}
+                        tabIndex={dispatchKey === key ? 0 : -1}
+                        onKeyDown={e => handleDispatchTabKeyDown(e, idx)}
+                        onClick={() => chooseDispatch(key)}
+                        className={`min-h-[44px] rounded-full px-2 font-mono text-[11px] font-semibold uppercase transition-colors ${
+                          dispatchKey === key
+                            ? 'bg-white/15 text-white'
+                            : 'text-[#9b9588] hover:text-white'
+                        }`}
+                      >
+                        {DISPATCHES[key].label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="rounded-xl border border-white/[0.08] bg-[#0a0a09] p-3 space-y-1.5">
+                    <div className="flex items-center justify-between font-mono text-[10px] text-[#9b9588]">
+                      <span className="inline-flex items-center gap-1 text-[#3ce8a6]">
+                        <Lock size={11} aria-hidden="true" /> MongoDB UID
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[#ffb800]">
+                        <Cpu size={11} aria-hidden="true" /> {activeDispatch.tier === 'lite' ? 'Lite 3B' : 'Pro 7B'}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Database size={11} aria-hidden="true" /> Firestore
+                      </span>
+                    </div>
+                    <p
+                      aria-live="polite"
+                      className="min-h-[58px] text-xs leading-relaxed text-[#e5e0d5]"
+                    >
+                      {typedReply}
+                      <span className="cx-caret" aria-hidden="true" />
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-full border border-white/[0.08] bg-[#0a0a09] px-3.5 py-2 font-mono text-[11px] text-[#9b9588]">
+                    <span>Zero third-party API egress</span>
+                    <span className="text-[#3ce8a6] font-semibold">Localhost</span>
+                  </div>
+                </div>
+
+                {/* Card 3: Vault & Agentic Tool Gate */}
+                <div className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-1 pr-12">
+                    <h2 className="font-display text-lg font-bold text-[var(--t)]">Vault &amp; Docs</h2>
+                    <p className="text-xs sm:text-[13px] leading-relaxed text-[var(--t2)]">
+                      Upload PDF/Markdown docs to <code className="font-mono">/users/&#123;uid&#125;</code> and approve tools before run.
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-black/10 dark:border-white/[0.07] bg-[var(--bg)] p-3 space-y-2 font-mono text-[11px]">
+                    <div className="flex items-center justify-between text-[var(--t2)]">
+                      <span>hybrid_rag.pdf</span>
+                      <span className="text-[#059669] dark:text-[#3ce8a6]">BM25 + Cosine</span>
+                    </div>
+                    <div className="rounded-lg border border-[#ffb800]/30 bg-[#ffb800]/10 px-3 py-2 text-[var(--t)]">
+                      Step: Write tests · <span className="text-[#b45309] dark:text-[#ffb800] font-semibold">Awaiting approval</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-full border border-black/10 dark:border-white/[0.08] bg-[var(--bg)] px-3.5 py-2 font-mono text-[11px] text-[var(--t2)]">
+                    <span>Strict UID + TOTP 2FA</span>
+                    <span className="text-[var(--t)] font-semibold">Encrypted</span>
+                  </div>
                 </div>
               </div>
             </ParallaxLayer>
           </div>
         </section>
 
-        {/* ACT I.V: COMMERCIAL 3D STUDIO PRODUCT FILM (Three.js + GSAP + Local HDRI) */}
+        {/* ACT I.V: INTERACTIVE BANTAI 3D MASCOT + CHAT WORKSPACE SHOWCASE */}
         <section
-          aria-label="Interactive 3D product film of BANTAI MH-01 instrument"
-          className="border-b-2 border-[var(--line)] bg-[var(--bg)] py-14 sm:py-20"
+          aria-label="Interactive BANTAI 3D mascot and workspace interface"
+          className="border-b border-black/10 dark:border-white/[0.08] bg-[var(--bg)] py-16 sm:py-24"
         >
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-2">
-              <p className="font-mono text-xs font-black uppercase tracking-[0.18em] text-[#ffb800]">
-                01.5 // STUDIO HARDWARE FILM
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#ffb800]">
+                Interactive Workspace
               </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-black uppercase tracking-tight">
-                Inspect the MH·01 Instrument in 3D.
+              <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--t)]">
+                BANTAI gets it done. Hinglish, code, and private docs.
               </h2>
             </div>
-            <p className="max-w-md text-xs sm:text-sm font-mono text-[var(--t2)]">
-              Drag to orbit · Switch camera chapters · Or toggle Scroll Sync to scrub the GSAP timeline directly.
+            <p className="max-w-md text-xs sm:text-sm text-[var(--t2)]">
+              Switch between Chat, Code, and Vault or send a sample prompt inside the live workspace preview.
             </p>
           </div>
           <BantaiProductStage />
         </section>
 
-        {/* ACT II: CONTINUOUS INFINITE FEATURE MARQUEE (Pause on hover/focus + Reduced Motion fallback) */}
+        {/* ACT II: QUIET FEATURE STREAM */}
         <section
           aria-label="Core BANTAI capabilities"
-          className="cx-marquee-wrap overflow-hidden border-b-2 border-[#111110] bg-[#ffb800] py-3 text-[#111110]"
+          className="cx-marquee-wrap overflow-hidden border-b border-black/10 dark:border-white/[0.08] bg-[var(--s1)] py-3 text-[var(--t2)]"
         >
-          <div className="cx-marquee font-mono text-xs font-black uppercase tracking-[0.2em]">
+          <div className="cx-marquee font-mono text-[11px] font-semibold uppercase tracking-[0.18em]">
             {[0, 1].map(copyIdx => (
               <div key={copyIdx} aria-hidden={copyIdx === 1} className="flex shrink-0 items-center gap-10 pr-10">
-                <span>01 // LOCAL OLLAMA 11434</span>
-                <span>02 // GOOGLE + EMAIL + PHONE OTP</span>
-                <span>03 // ISOLATED FIRESTORE /USERS/&#123;UID&#125;</span>
-                <span>04 // HYBRID BM25 + COSINE RAG</span>
-                <span>05 // TOTP TWO-STEP AUTH</span>
-                <span>06 // HUMAN APPROVAL SANDBOX GATE</span>
-                <span>07 // EXPO ANDROID COMPANION</span>
-                <span>08 // ₹0.00 EXTERNAL LLM BILLING</span>
+                <span>01 · Local Ollama 11434</span>
+                <span>02 · Google + Email + Phone OTP</span>
+                <span>03 · Isolated Firestore /users/&#123;uid&#125;</span>
+                <span>04 · Hybrid BM25 + Cosine RAG</span>
+                <span>05 · TOTP Two-Step Auth</span>
+                <span>06 · Human Approval Sandbox Gate</span>
+                <span>07 · Expo Android Companion</span>
+                <span>08 · ₹0.00 External LLM Billing</span>
               </div>
             ))}
           </div>
         </section>
 
-        {/* ACT III: STICKY PINNED STORYTELLING + SCROLL-SCRUBBED 3D LAYER STACK (Patterns 2, 7 & 9) */}
+        {/* ACT III: STICKY PINNED STORYTELLING + SCROLL-SCRUBBED ARCHITECTURE STACK */}
         <section
           ref={pipelineSectionRef}
           id="how-it-works"
-          className="scroll-mt-20 border-b-2 border-[var(--line)] bg-[var(--bg)] text-[var(--t)]"
+          className="scroll-mt-20 border-b border-black/10 dark:border-white/[0.08] bg-[var(--bg)] text-[var(--t)] py-8 sm:py-12"
         >
-          <div className="mx-auto max-w-7xl grid grid-cols-1 lg:grid-cols-12 lg:divide-x-2 lg:divide-[var(--line)]">
-            {/* Truly Sticky Left Rail (enabled by overflow-x-clip on root!) */}
-            <div className="lg:col-span-5 p-6 sm:p-10 lg:sticky lg:top-20 lg:self-start space-y-5">
-              <div className="space-y-2 border-b-2 border-[var(--line)] pb-4">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
+            {/* Truly Sticky Left Rail */}
+            <div className="lg:col-span-5 py-6 lg:sticky lg:top-20 lg:self-start space-y-5">
+              <div className="space-y-2 border-b border-black/10 dark:border-white/[0.08] pb-4">
                 <div className="flex items-baseline justify-between gap-4">
-                  <span className="font-mono text-xs font-black uppercase tracking-widest text-[var(--t2)]">
-                    Scroll Storyteller
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[var(--t2)]">
+                    How BANTAI Works
                   </span>
-                  <span className="font-display text-6xl font-black leading-none text-[#ffb800] tabular-nums">
+                  <span className="font-display text-5xl font-extrabold leading-none text-[#ffb800] tabular-nums">
                     {activeStage.step}
                   </span>
                 </div>
-                <div className="h-1.5 w-full bg-[var(--s2)] overflow-hidden" aria-hidden="true">
+                <div className="h-1 w-full rounded-full bg-[var(--s2)] overflow-hidden" aria-hidden="true">
                   <div
                     className="h-full bg-[#3ce8a6] origin-left transition-transform duration-100"
                     style={{ transform: `scaleX(${Math.max(0.08, sectionProgress)})` }}
@@ -776,28 +832,27 @@ export function LandingPage() {
               </div>
 
               <div className="space-y-1.5">
-                <h2 className="font-display text-3xl sm:text-4xl font-black uppercase tracking-tight text-[var(--t)]">
+                <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--t)]">
                   The 4-stage pipeline
                 </h2>
                 <p className="text-xs sm:text-sm text-[var(--t2)] leading-relaxed">
-                  Scroll down to scrub through the 3D architecture stack and inspect each isolated backend stage.
+                  Scroll down to inspect how authentication, Firestore UID isolation, local Ollama inference, and tool approvals work together.
                 </p>
               </div>
 
-              {/* Scroll-Driven Exploded 3D Layer Sculpture (Pattern 7) */}
               <ScrollVault3D progress={sectionProgress} activeIdx={scrollActiveIdx} />
 
-              {/* Flush Jump Controls */}
-              <div className="grid grid-cols-4 border border-[var(--line)] divide-x divide-[var(--line)]" role="group" aria-label="Pipeline stage selector">
+              {/* Pill Stage Jump Selector */}
+              <div className="grid grid-cols-4 gap-1.5 rounded-full border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-1" role="group" aria-label="Pipeline stage selector">
                 {STORY_STAGES.map((st, idx) => (
                   <button
                     key={st.step}
                     type="button"
                     aria-pressed={scrollActiveIdx === idx}
                     onClick={() => stageCardRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-                    className={`min-h-[44px] font-mono text-xs font-black transition-colors tabular-nums ${scrollActiveIdx === idx
+                    className={`min-h-[44px] rounded-full font-mono text-xs font-bold transition-colors tabular-nums ${scrollActiveIdx === idx
                       ? 'bg-[#ffb800] text-[#111110]'
-                      : 'bg-[var(--s1)] text-[var(--t2)] hover:text-[var(--t)]'
+                      : 'text-[var(--t2)] hover:text-[var(--t)]'
                       }`}
                   >
                     {st.step}
@@ -805,20 +860,20 @@ export function LandingPage() {
                 ))}
               </div>
 
-              {/* Live Stage Readout */}
-              <div className="border-2 border-[var(--line)] bg-[#111110] text-[#f7f3e8] p-4 space-y-2.5">
-                <div className="flex items-center justify-between gap-2 font-mono text-[10px] font-black uppercase">
-                  <span className="bg-[#ffb800] text-[#111110] px-2 py-0.5">{activeStage.badge}</span>
+              {/* Quiet Terminal Readout Window */}
+              <div className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[#121210] text-[#f7f3e8] p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 font-mono text-[10px] font-semibold uppercase">
+                  <span className="rounded-full bg-[#ffb800]/15 px-2.5 py-0.5 text-[#ffb800]">{activeStage.badge}</span>
                   <span className="text-[#3ce8a6] tabular-nums">{scrollActiveIdx + 1} / 4</span>
                 </div>
-                <pre className="overflow-x-auto border border-white/15 bg-[#080807] p-3 font-mono text-[11px] leading-relaxed text-[#3ce8a6]">
+                <pre className="whitespace-pre-wrap break-words rounded-xl border border-white/[0.08] bg-[#0a0a09] p-3 font-mono text-[11px] leading-relaxed text-[#3ce8a6]">
                   {activeStage.previewCode}
                 </pre>
               </div>
             </div>
 
-            {/* Tall Scrollable Narrative Chapters Driving Stage Progression */}
-            <div className="lg:col-span-7 divide-y-2 divide-[var(--line)]">
+            {/* Quiet Rounded Narrative Cards Driving Stage Progression */}
+            <div className="lg:col-span-7 py-6 space-y-4">
               {STORY_STAGES.map((stage, idx) => {
                 const isActive = scrollActiveIdx === idx;
                 return (
@@ -827,28 +882,28 @@ export function LandingPage() {
                     ref={el => {
                       stageCardRefs.current[idx] = el;
                     }}
-                    className={`min-h-[260px] sm:min-h-[300px] p-6 sm:p-10 flex flex-col justify-center transition-all duration-300 ${isActive
-                      ? 'bg-[var(--s1)] opacity-100 border-l-4 border-[#ffb800]'
-                      : 'bg-[var(--bg)] opacity-50 hover:opacity-85'
+                    className={`rounded-2xl border min-h-[250px] sm:min-h-[280px] p-6 sm:p-9 flex flex-col justify-center transition-all duration-300 ${isActive
+                      ? 'border-[#ffb800]/45 bg-[var(--s1)] opacity-100 shadow-[0_18px_48px_rgba(0,0,0,0.22)]'
+                      : 'border-black/10 dark:border-white/[0.08] bg-[var(--bg)] opacity-55 hover:opacity-90'
                       }`}
                   >
                     <div className="flex items-center justify-between gap-3 mb-3">
-                      <span className="font-mono text-xs font-black tracking-widest text-[#ffb800] tabular-nums">
-                        STAGE {stage.step} // {stage.badge}
+                      <span className="font-mono text-xs font-semibold tracking-wider text-[#ffb800] tabular-nums">
+                        Stage {stage.step} · {stage.badge}
                       </span>
                       {isActive && (
-                        <span className="font-mono text-[10px] font-black uppercase px-2 py-0.5 bg-[#3ce8a6] text-[#111110]">
-                          ACTIVE ON SCROLL
+                        <span className="rounded-full font-mono text-[10px] font-semibold uppercase px-2.5 py-0.5 bg-[#3ce8a6]/15 text-[#059669] dark:text-[#3ce8a6]">
+                          Active
                         </span>
                       )}
                     </div>
-                    <h3 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-[var(--t)] mb-3">
+                    <h3 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--t)] mb-3">
                       {stage.title}
                     </h3>
                     <p className="text-sm sm:text-base leading-relaxed text-[var(--t2)] max-w-xl">
                       {stage.summary}
                     </p>
-                    <p className="mt-4 font-mono text-[11px] text-[var(--t2)] border-t border-[var(--line)] pt-3">
+                    <p className="mt-4 font-mono text-[11px] text-[var(--t2)] border-t border-black/10 dark:border-white/[0.08] pt-3">
                       {stage.previewNote}
                     </p>
                   </div>
@@ -862,16 +917,16 @@ export function LandingPage() {
         <section
           id="capabilities"
           ref={capabilitiesSectionRef}
-          style={{ backgroundColor: 'color-mix(in srgb, var(--s2) 32%, var(--bg))' }}
-          className="scroll-mt-20 relative min-h-[240vh] border-b-2 border-[var(--line)]"
+          style={{ backgroundColor: 'color-mix(in srgb, var(--s2) 22%, var(--bg))' }}
+          className="scroll-mt-20 relative min-h-[240vh] border-b border-black/10 dark:border-white/[0.08]"
         >
-          <div className="sticky top-20 z-10 mx-auto max-w-7xl px-4 sm:px-6 py-7 sm:py-10 space-y-5">
+          <div className="sticky top-20 z-10 mx-auto max-w-6xl px-4 sm:px-6 py-10 sm:py-14 space-y-6">
             <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div className="space-y-1.5">
-                <p className="font-mono text-xs font-black uppercase tracking-widest text-[#ffb800]">
-                  Focus-Frame Architecture Deck
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[#ffb800]">
+                  Everything Included
                 </p>
-                <h2 className="font-display text-3xl sm:text-5xl font-black uppercase tracking-tight text-[var(--t)]">
+                <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--t)]">
                   Built for daily sovereign workflows
                 </h2>
               </div>
@@ -885,14 +940,14 @@ export function LandingPage() {
         </section>
 
         {/* PATTERN 3: CONTINUOUS SCROLL-SCRUBBED 3D ZOOM ON HARDWARE DIPTYCH */}
-        <section id="models" ref={modelsSectionRef} className="scroll-mt-20 py-14 sm:py-20 bg-[var(--bg)] border-b-2 border-[var(--line)]">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-6">
+        <section id="models" ref={modelsSectionRef} className="scroll-mt-20 py-16 sm:py-24 bg-[var(--bg)] border-b border-black/10 dark:border-white/[0.08]">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-8">
             <Reveal className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div className="space-y-1.5">
-                <p className="font-mono text-xs font-black uppercase tracking-widest text-[#ffb800]">
-                  3D Scroll-Zoom Spotlight · Model Weights
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[#ffb800]">
+                  Model Weights
                 </p>
-                <h2 className="font-display text-3xl sm:text-5xl font-black uppercase tracking-tight text-[var(--t)]">
+                <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--t)]">
                   Pick weights your laptop carries
                 </h2>
               </div>
@@ -900,7 +955,7 @@ export function LandingPage() {
               <div
                 role="group"
                 aria-label="Model tier"
-                className="inline-flex border-2 border-[var(--line)] divide-x-2 divide-[var(--line)] bg-[var(--s1)] self-start"
+                className="inline-flex rounded-full border border-black/10 dark:border-white/[0.1] bg-[var(--s1)] p-1 self-start"
               >
                 {APP_MODELS.map(m => (
                   <button
@@ -908,7 +963,7 @@ export function LandingPage() {
                     type="button"
                     aria-pressed={selectedTier === m.id}
                     onClick={() => setSelectedTier(m.id as 'lite' | 'pro')}
-                    className={`min-h-[44px] px-4 font-mono text-xs font-black uppercase transition-colors ${selectedTier === m.id
+                    className={`min-h-[44px] rounded-full px-4 font-mono text-xs font-bold uppercase transition-colors ${selectedTier === m.id
                       ? 'bg-[#ffb800] text-[#111110]'
                       : 'text-[var(--t2)] hover:text-[var(--t)]'
                       }`}
@@ -919,22 +974,22 @@ export function LandingPage() {
               </div>
             </Reveal>
 
-            {/* Flush Architectural Diptych Grid with Reversible Continuous 3D Card Zoom on Benchmarks Panel */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 border-2 border-[var(--line)] bg-[var(--s1)] lg:divide-x-2 lg:divide-[var(--line)] shadow-[6px_6px_0_var(--ink)]">
+            {/* Quiet Rounded Diptych Grid with Continuous 3D Card Zoom */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               <ScrollZoom3D className="lg:col-span-6">
-                <SpotlightCard className="h-full p-6 sm:p-8 space-y-6">
-                  <div className="flex items-baseline justify-between gap-4 border-b border-[var(--line)] pb-4">
+                <SpotlightCard className="h-full rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-8 space-y-6">
+                  <div className="flex items-baseline justify-between gap-4 border-b border-black/10 dark:border-white/[0.08] pb-4">
                     <div>
-                      <h3 className="font-display text-2xl font-black text-[var(--t)]">{activeModel.name}</h3>
+                      <h3 className="font-display text-2xl font-bold text-[var(--t)]">{activeModel.name}</h3>
                       <p className="text-xs sm:text-sm text-[var(--t2)] mt-1">{activeModel.description}</p>
                     </div>
-                    <span className="font-display text-4xl font-black text-[#ffb800] tabular-nums">
+                    <span className="font-display text-4xl font-extrabold text-[#ffb800] tabular-nums">
                       {activeModel.parameters}
                     </span>
                   </div>
 
                   {[
-                    ['Memory footprint', activeModel.ramRequirement, selectedTier === 'lite' ? 38 : 76, '#2b3cff'],
+                    ['Memory footprint', activeModel.ramRequirement, selectedTier === 'lite' ? 38 : 76, '#ffb800'],
                     ['Streaming speed', `${activeModel.charsPerSec} ch/s`, selectedTier === 'lite' ? 92 : 72, '#10b981']
                   ].map(([label, value, width, color]) => (
                     <div key={label as string} className="space-y-1.5">
@@ -942,49 +997,49 @@ export function LandingPage() {
                         <span className="text-[var(--t2)] uppercase">{label}</span>
                         <strong className="text-[var(--t)]">{value}</strong>
                       </div>
-                      <div className="h-3 border border-[var(--line)] bg-[var(--bg)]">
+                      <div className="h-2.5 rounded-full bg-[var(--bg)] overflow-hidden">
                         <div
-                          className="h-full transition-[width] duration-500 ease-out"
+                          className="h-full rounded-full transition-[width] duration-500 ease-out"
                           style={{ width: `${width}%`, backgroundColor: color as string }}
                         />
                       </div>
                     </div>
                   ))}
 
-                  <dl className="grid grid-cols-2 gap-4 border-t border-[var(--line)] pt-4 font-mono text-xs">
+                  <dl className="grid grid-cols-2 gap-4 border-t border-black/10 dark:border-white/[0.08] pt-4 font-mono text-xs">
                     <div>
                       <dt className="text-[var(--t2)] uppercase text-[10px]">Base Weights</dt>
-                      <dd className="mt-1 font-bold text-[var(--t)]">{activeModel.baseModel}</dd>
+                      <dd className="mt-1 font-semibold text-[var(--t)]">{activeModel.baseModel}</dd>
                     </div>
                     <div>
                       <dt className="text-[var(--t2)] uppercase text-[10px]">VRAM Budget</dt>
-                      <dd className="mt-1 font-bold text-[var(--t)]">{activeModel.vramRequirement}</dd>
+                      <dd className="mt-1 font-semibold text-[var(--t)]">{activeModel.vramRequirement}</dd>
                     </div>
                   </dl>
                 </SpotlightCard>
               </ScrollZoom3D>
 
-              <SpotlightCard className="lg:col-span-6 bg-[#111110] text-[#f7f3e8] p-6 sm:p-8 flex flex-col justify-between gap-6">
+              <SpotlightCard className="lg:col-span-6 rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[#121210] text-[#f7f3e8] p-6 sm:p-8 flex flex-col justify-between gap-6">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold uppercase text-[#ffb800] flex items-center gap-1.5">
+                    <span className="font-mono text-xs font-semibold uppercase text-[#ffb800] flex items-center gap-1.5">
                       <Terminal size={13} aria-hidden="true" /> Run via Ollama CLI
                     </span>
                     <button
                       type="button"
                       onClick={copyCommand}
-                      className="cx-btn inline-flex min-h-[48px] items-center gap-1.5 border border-white/25 px-3.5 font-mono text-xs font-bold uppercase text-white hover:border-[#ffb800] hover:text-[#ffb800]"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 font-mono text-xs font-semibold uppercase text-white hover:border-[#ffb800] hover:text-[#ffb800] transition-colors"
                     >
                       {copiedCmd ? <AnimatedCheck size={14} className="text-[#3ce8a6]" /> : <Copy size={13} aria-hidden="true" />}
                       <span>{copiedCmd ? 'Copied!' : 'Copy command'}</span>
                     </button>
                   </div>
-                  <pre className="overflow-x-auto border border-white/15 bg-[#080807] p-4 font-mono text-xs text-[#ffb800]">
+                  <pre className="whitespace-pre-wrap break-words rounded-xl border border-white/[0.08] bg-[#0a0a09] p-4 font-mono text-xs leading-relaxed text-[#ffb800]">
                     {selectedTier === 'lite' ? DISPATCHES.hinglish.cmd : DISPATCHES.security.cmd}
                   </pre>
                 </div>
 
-                <p className="border-l-2 border-[#3ce8a6] bg-[#1a1815] p-4 text-xs leading-relaxed text-[#d6d2c9]">
+                <p className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-4 text-xs leading-relaxed text-[#d6d2c9]">
                   Measured QLoRA proof: our offline <code className="font-mono text-white">bantai_v1</code> adapter passed
                   6/6 held-out prompts on an NVIDIA RTX A2000 (4 GB VRAM, 172 training pairs, eval loss 2.5543). Live
                   runtime defaults cleanly to <code className="font-mono text-white">{activeModel.baseModel}</code>.
@@ -994,19 +1049,19 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* SECURITY & TRUST ARCHITECTURE POINTER (Progressive Disclosure Level 3 -> Dedicated /security route) */}
+        {/* SECURITY & TRUST ARCHITECTURE POINTER */}
         <section
           id="boundaries"
-          style={{ backgroundColor: 'color-mix(in srgb, var(--s2) 32%, var(--bg))' }}
-          className="scroll-mt-20 py-14 sm:py-16 border-b-2 border-[var(--line)]"
+          style={{ backgroundColor: 'color-mix(in srgb, var(--s2) 22%, var(--bg))' }}
+          className="scroll-mt-20 py-16 sm:py-20 border-b border-black/10 dark:border-white/[0.08]"
         >
-          <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <div className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="space-y-2 max-w-2xl">
-                <p className="font-mono text-xs font-black uppercase tracking-widest text-[#b45309] dark:text-[#ffb800]">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[#b45309] dark:text-[#ffb800]">
                   Security &amp; Storage Boundaries
                 </p>
-                <h2 className="font-display text-2xl sm:text-4xl font-black uppercase tracking-tight text-[var(--t)]">
+                <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--t)]">
                   Dual-Database Isolation &amp; Sandbox Safety
                 </h2>
                 <p className="text-xs sm:text-sm text-[var(--t2)] leading-relaxed">
@@ -1017,14 +1072,14 @@ export function LandingPage() {
               <div className="flex flex-wrap gap-3 shrink-0">
                 <Link
                   href="/security"
-                  className="cx-btn inline-flex min-h-[48px] items-center gap-2 border-2 border-[#111110] bg-[#ffb800] px-5 text-xs font-black uppercase tracking-wider text-[#111110]"
+                  className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#ffb800] px-5 text-xs font-bold uppercase tracking-wider text-[#111110] hover:bg-[#ffc933] transition-colors"
                 >
                   <span>Read Security Spec</span>
-                  <ArrowRight size={15} className="cx-nudge-right" aria-hidden="true" />
+                  <ArrowRight size={15} aria-hidden="true" />
                 </Link>
                 <Link
                   href="/privacy"
-                  className="cx-btn inline-flex min-h-[48px] items-center border-2 border-[var(--line)] bg-[var(--bg)] px-5 text-xs font-black uppercase tracking-wider text-[var(--t)] hover:border-[#ffb800]"
+                  className="inline-flex min-h-[48px] items-center rounded-full border border-black/15 dark:border-white/15 bg-[var(--bg)] px-5 text-xs font-semibold uppercase tracking-wider text-[var(--t)] hover:border-[#ffb800] transition-colors"
                 >
                   Privacy &amp; Terms
                 </Link>
@@ -1033,43 +1088,39 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* ACT V: FULL-BLEED CALM MARIGOLD CLOSING MANIFESTO (Phase 7B Matrix: Final CTA calm & static) */}
-        <section className="bg-[#ffb800] text-[#111110] border-b-2 border-[#111110]">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 py-14 sm:py-20 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-2 max-w-2xl">
-              <p className="font-mono text-xs font-black uppercase tracking-[0.2em]">
-                Email · Phone OTP · Google · Expo Android
-              </p>
-              <h2 className="font-display text-3xl sm:text-5xl font-black uppercase tracking-tight leading-none">
-                Ready to run your own AI runtime?
-              </h2>
-            </div>
+        {/* ACT V: QUIET OBSIDIAN CLOSING CTA */}
+        <section className="bg-[var(--bg)] border-b border-black/10 dark:border-white/[0.08]">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-24 text-center space-y-6">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#ffb800]">
+              Email · Phone OTP · Google · Expo Android
+            </p>
+            <h2 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight max-w-2xl mx-auto text-[var(--t)]">
+              Private and unlimited. On hardware you own.
+            </h2>
 
-            <div className="flex flex-wrap gap-3 shrink-0">
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <Link
                 href="/signup"
-                className="cx-btn btn-shimmer inline-flex min-h-[48px] items-center gap-2 border-2 border-[#111110] bg-[#111110] px-6 text-xs font-black uppercase tracking-wider text-[#ffb800] shadow-[4px_4px_0_#ffffff]"
+                className="btn-shimmer inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#ffb800] px-6 text-xs font-bold uppercase tracking-wider text-[#111110] hover:bg-[#ffc933] transition-colors"
               >
                 <span>Mint Free UID</span>
-                <ArrowRight size={15} className="cx-nudge-right" aria-hidden="true" />
+                <ArrowRight size={15} aria-hidden="true" />
               </Link>
               <Link
                 href="/login?mode=phone"
-                className="cx-btn inline-flex min-h-[48px] items-center border-2 border-[#111110] bg-white px-5 text-xs font-black uppercase tracking-wider text-[#111110]"
+                className="inline-flex min-h-[48px] items-center rounded-full border border-black/15 dark:border-white/15 bg-[var(--s1)] px-5 text-xs font-semibold uppercase tracking-wider text-[var(--t)] hover:border-[#ffb800] transition-colors"
               >
                 Try Phone OTP
               </Link>
             </div>
           </div>
         </section>
-
-        <div className="checker-strip" aria-hidden="true" />
       </main>
 
       {/* REFINED EDITORIAL COLOPHON FOOTER WITH SCROLL PARALLAX, SWEEP RULES & MICRO-INTERACTIONS */}
       <footer
         ref={footerRef}
-        className="block-ink relative overflow-hidden border-t-2 border-[#111110] bg-[#111110] text-[#f7f3e8] pt-14 pb-24 md:pb-12"
+        className="block-ink relative overflow-hidden border-t border-white/[0.08] bg-[#0b0b0a] text-[#f7f3e8] pt-16 pb-24 md:pb-14"
       >
         {/* Scroll-Drawn Top Accent Hairline (0% -> 100% as footer enters viewport) */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[2px] bg-white/10" aria-hidden="true">
@@ -1279,7 +1330,7 @@ export function LandingPage() {
           </div>
 
           {/* Single Quiet Colophon Bottom Bar with Animated Status Beacon */}
-          <div className="flex flex-col justify-between gap-4 border-t border-white/15 pt-5 text-xs text-[#989083] sm:flex-row sm:items-center">
+          <div className="flex flex-col justify-between gap-4 border-t border-white/15 pt-5 text-xs text-[#989083] sm:flex-row sm:items-center md:pr-24">
             <p className="text-[11px]">
               © {new Date().getFullYear()} {SITE_CONTACT.brand} · Maintained by {SITE_CONTACT.owner}. Source under Apache
               2.0; brand assets and custom adapters reserved.
@@ -1303,17 +1354,24 @@ export function LandingPage() {
 
       <BackToTopPill visible={showBackToTop} />
 
-      {/* Sticky Mobile CTA */}
-      <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t-2 border-[#111110] bg-[#ffb800] px-4 py-2 md:hidden">
+      {/* Sticky Mobile CTA (Quiet Rounded Frosted Dock) */}
+      <div
+        style={{
+          backgroundColor: 'color-mix(in srgb, var(--s1) 88%, transparent)',
+          backdropFilter: 'blur(16px)',
+          WebkitBackdropFilter: 'blur(16px)'
+        }}
+        className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-black/10 dark:border-white/[0.1] px-4 py-2 md:hidden"
+      >
         <Link
           href="/signup"
-          className="inline-flex min-h-[44px] flex-1 items-center justify-center bg-[#111110] text-xs font-black uppercase tracking-wider text-[#ffb800]"
+          className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full bg-[#ffb800] text-xs font-bold uppercase tracking-wider text-[#111110]"
         >
           Set up BANTAI
         </Link>
         <Link
           href="/login"
-          className="inline-flex min-h-[44px] items-center border-2 border-[#111110] bg-white px-4 text-xs font-black uppercase tracking-wider text-[#111110]"
+          className="inline-flex min-h-[44px] items-center rounded-full border border-black/15 dark:border-white/15 bg-[var(--bg)] px-4 text-xs font-semibold uppercase tracking-wider text-[var(--t)]"
         >
           Sign in
         </Link>

@@ -6,7 +6,8 @@
     "start": "expo start",
     "android": "expo run:android",
     "typecheck": "tsc --noEmit",
-    "build:apk": "eas build --platform android --profile preview --local"
+    "build:apk": "eas build --platform android --profile preview --local",
+    "ios": "expo run:ios"
   },
   "author": "Meet Maru (https://github.com/ivengexnce)",
   "repository": {

@@ -17,7 +17,7 @@ export default function OwnershipPage() {
       lastUpdated="December 18, 2026"
       activePath="/ownership"
     >
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-2.5">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-2.5">
         <h2 className="text-base font-bold text-[var(--t)]">1. Open-Source Platform Code (Apache License 2.0)</h2>
         <p>
           Unless stated otherwise in specific subdirectories, the BANTAI monorepo software packages (
@@ -29,7 +29,7 @@ export default function OwnershipPage() {
         </p>
       </section>
 
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-2.5">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-2.5">
         <h2 className="text-base font-bold text-[var(--t)]">2. BANTAI Trademarks, Brand Identity &amp; Custom Weights</h2>
         <p>
           Consistent with Section 6 of the Apache 2.0 License, open-source code licensing does{' '}
@@ -43,7 +43,7 @@ export default function OwnershipPage() {
         </ul>
       </section>
 
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-2.5">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-2.5">
         <h2 className="text-base font-bold text-[var(--t)]">3. Upstream Foundation Models &amp; Third-Party Components</h2>
         <p>
           Local runtime models <code className="font-mono text-xs text-[#92400e] dark:text-[#ffb800]">BANTAI Lite</code> (base{' '}
@@ -55,7 +55,7 @@ export default function OwnershipPage() {
         </p>
       </section>
 
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-2.5">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-2.5">
         <h2 className="text-base font-bold text-[var(--t)]">4. Your Inputs, Uploaded Knowledge &amp; Generated Outputs</h2>
         <p>
           You retain full ownership and intellectual property rights over prompts you write, PDFs/notes uploaded to your
@@ -64,7 +64,7 @@ export default function OwnershipPage() {
         </p>
       </section>
 
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-2.5">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-2.5">
         <h2 className="text-base font-bold text-[var(--t)]">5. Acceptable Use Policy (AUP)</h2>
         <ul className="list-disc pl-5 space-y-1.5">
           <li>No unlawful surveillance, CSAM, malware synthesis, phishing, fraud, or defamation prohibited under the IT Act, 2000 and Indian Penal Code / Bharatiya Nyaya Sanhita.</li>

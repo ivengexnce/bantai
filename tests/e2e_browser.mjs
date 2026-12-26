@@ -433,9 +433,9 @@ async function run() {
 
     // 7. Sign out via UI and verify LandingPage returns + token cleared
     await cdp.evalJs(`document.querySelector('button[aria-label="User Profile"]').click()`);
-    await waitForSelectorText(cdp, "document.body.innerText.includes('Sign Out')", 'Profile menu open');
+    await waitForSelectorText(cdp, "document.body.innerText.includes('Log out')", 'Profile menu open');
     await cdp.evalJs(`(() => {
-      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Sign Out'));
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Log out'));
       btn.click();
     })()`);
     await waitForSelectorText(

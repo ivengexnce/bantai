@@ -70,6 +70,12 @@ export function buildPreFlightPreview(toolName: string, args: Record<string, unk
     }
     case 'calendar_connector':
       return `Calendar ${String(args.action || 'view')}: "${String(args.title || 'Event')}" (${String(args.startTime || '')})`;
+    case 'github_connector':
+      return `GitHub ${String(args.action || 'list_repos')} -> ${args.owner ? `${args.owner}/${args.repo}` : 'account'}${args.title ? `: "${String(args.title)}"` : ''}`;
+    case 'notion_connector':
+      return `Notion ${String(args.action || 'search')}${args.title ? `: "${String(args.title)}"` : ''}`;
+    case 'slack_connector':
+      return `Slack ${String(args.action || 'post_message')}${args.channel ? ` (#${String(args.channel).replace(/^#/, '')})` : ''}`;
     case 'task_manager':
       return `Task ${String(args.action || 'list')}: "${String(args.title || args.taskId || '')}"`;
     case 'reminder_scheduler':
@@ -82,7 +88,20 @@ export function buildPreFlightPreview(toolName: string, args: Record<string, unk
 export function resolveRiskLevel(toolName: string, args?: Record<string, unknown>): ToolRiskLevel {
   if (toolName === 'sandbox_code_executor') return 'high';
   if (toolName === 'email_connector' && args?.action === 'send') return 'high';
-  if (toolName === 'email_connector' || toolName === 'task_manager' || toolName === 'reminder_scheduler' || toolName === 'calendar_connector') {
+  if (
+    toolName === 'github_connector' &&
+    (args?.action === 'create_issue' || args?.action === 'comment_issue')
+  ) {
+    return 'high';
+  }
+  if (toolName === 'notion_connector' && args?.action === 'create_page') return 'high';
+  if (toolName === 'slack_connector' && args?.action === 'post_message') return 'high';
+  if (
+    toolName === 'email_connector' ||
+    toolName === 'task_manager' ||
+    toolName === 'reminder_scheduler' ||
+    toolName === 'calendar_connector'
+  ) {
     return 'medium';
   }
   return 'low';

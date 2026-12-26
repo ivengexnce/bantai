@@ -382,6 +382,91 @@ export class AgentPlannerService {
       return steps;
     }
 
+    // Case 5b: External GitHub connector goals
+    if (lower.includes('github')) {
+      const repoMatch = goal.match(/([a-zA-Z0-9._-]+)\/([a-zA-Z0-9._-]+)/);
+      if (lower.includes('issue') && (lower.includes('create') || lower.includes('open') || lower.includes('file'))) {
+        steps.push({
+          stepIndex: 0,
+          action: 'Create GitHub issue',
+          toolName: TOOL_NAMES.GITHUB_CONNECTOR,
+          arguments: {
+            action: 'create_issue',
+            owner: repoMatch?.[1] || '',
+            repo: repoMatch?.[2] || '',
+            title: goal.replace(/^.*?\b(?:create|open|file)\b[^:]*:\s*/i, '').slice(0, 120) || 'Issue from BANTAI',
+            body: goal
+          },
+          requiresApproval: true,
+          rationale: 'Creating external GitHub issues requires explicit user confirmation.',
+          status: 'pending'
+        });
+        return steps;
+      }
+      steps.push({
+        stepIndex: 0,
+        action: repoMatch ? `List issues in ${repoMatch[1]}/${repoMatch[2]}` : 'List GitHub repositories',
+        toolName: TOOL_NAMES.GITHUB_CONNECTOR,
+        arguments: repoMatch
+          ? { action: 'list_issues', owner: repoMatch[1], repo: repoMatch[2] }
+          : { action: 'list_repos' },
+        requiresApproval: false,
+        rationale: 'Inspect connected GitHub account safely (read-only).',
+        status: 'pending'
+      });
+      return steps;
+    }
+
+    // Case 5c: External Notion connector goals
+    if (lower.includes('notion')) {
+      if (lower.includes('create') || lower.includes('write') || lower.includes('add page')) {
+        steps.push({
+          stepIndex: 0,
+          action: 'Create Notion page',
+          toolName: TOOL_NAMES.NOTION_CONNECTOR,
+          arguments: {
+            action: 'create_page',
+            parentType: 'page',
+            parentId: '',
+            title: goal.slice(0, 100),
+            content: goal
+          },
+          requiresApproval: true,
+          rationale: 'Confirm target Notion Parent Page ID and title before creating external page.',
+          status: 'pending'
+        });
+        return steps;
+      }
+      steps.push({
+        stepIndex: 0,
+        action: 'Search Notion workspace',
+        toolName: TOOL_NAMES.NOTION_CONNECTOR,
+        arguments: { action: 'search', query: goal.replace(/notion/gi, '').trim() },
+        requiresApproval: false,
+        rationale: 'Search connected Notion pages and databases.',
+        status: 'pending'
+      });
+      return steps;
+    }
+
+    // Case 5d: External Slack connector goals
+    if (lower.includes('slack')) {
+      steps.push({
+        stepIndex: 0,
+        action: 'Post message to Slack',
+        toolName: TOOL_NAMES.SLACK_CONNECTOR,
+        arguments: {
+          action: 'post_message',
+          channel: '',
+          text: goal
+        },
+        requiresApproval: true,
+        rationale: 'Posting external Slack messages mandates explicit user approval.',
+        status: 'pending'
+      });
+      return steps;
+    }
+
     // Default: Retrieval + task synthesis
     steps.push({
       stepIndex: 0,

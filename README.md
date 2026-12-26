@@ -3,11 +3,10 @@
 > **Apna Model. Apna Dimaag. Apna AI.**
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Tests: Passing](https://img.shields.io/badge/Tests-7%20Suites%20%2B%20Security%20%2B%20E2E-emerald.svg)](https://github.com/ivengexnce/bantai)
 [![Platform: Web + Android](https://img.shields.io/badge/Platform-Web%20%2B%20Android-blueviolet.svg)](https://github.com/ivengexnce/bantai)
-[![AI: 100% Sovereign](https://img.shields.io/badge/AI-100%25%20Local%20Silicon-amber.svg)](https://github.com/ivengexnce/bantai)
+[![AI: 100% Local-First](https://img.shields.io/badge/AI-100%25%20Local%20Silicon-amber.svg)](https://github.com/ivengexnce/bantai)
 
-**BANTAI** is a local-first, hardware-aware, self-hosted agentic AI workbench for private reasoning, coding, and bilingual productivity. It combines SSE streaming chat across 4 clean modes (`Balanced`, `Professional`, `Developer`, `Academic`), autonomous agent planning with mandatory human-in-the-loop authorization gates, user-isolated personal memory, local hybrid RAG document search, Google OAuth + UID-linked MongoDB/Firestore data isolation, and genuine GPU QLoRA fine-tuning — executing AI inference on local silicon with zero cloud LLM API dependencies.
+**BANTAI** is a local-first, hardware-aware, self-hosted agentic AI workbench for private reasoning, coding, and bilingual productivity (Hinglish, Hindi, and English). It combines SSE streaming chat across 4 personality modes (`Balanced`, `Professional`, `Developer`, `Academic`), autonomous agent planning with human-in-the-loop authorization gates, UID-isolated personal memory, hybrid BM25 + vector RAG document search, multi-provider authentication with TOTP MFA, and genuine GPU QLoRA fine-tuning — executing inference on local silicon with zero cloud LLM API dependencies.
 
 Zero OpenAI. Zero Anthropic. Zero Gemini. Seedha apna model.
 
@@ -25,6 +24,7 @@ Zero OpenAI. Zero Anthropic. Zero Gemini. Seedha apna model.
 ## Documentation Index
 
 - [Design System & UX Architecture (`DESIGN.md`)](DESIGN.md)
+- [Feature Inventory](docs/features_list.md)
 - [System Architecture](docs/ARCHITECTURE.md)
 - [AI Models & Inference](docs/AI_MODELS_AND_INFERENCE.md)
 - [REST API Reference](docs/API_REFERENCE.md)
@@ -34,7 +34,7 @@ Zero OpenAI. Zero Anthropic. Zero Gemini. Seedha apna model.
 - [Hardware Requirements](docs/HARDWARE_REQUIREMENTS.md)
 - [Android APK Build Guide](docs/ANDROID_APK_GUIDE.md)
 - [Vercel & Docker Deployment](docs/VERCEL_DEPLOYMENT_GUIDE.md)
-- **[UI Elements Requirements (`UI_Element_req.md`)](docs/UI_Element_req.md)**
+- [UI Elements Requirements (`UI_Element_req.md`)](docs/UI_Element_req.md)
 
 ---
 
@@ -45,46 +45,53 @@ BANTAI runs two locally calibrated Ollama models built from Apache 2.0 `qwen2.5`
 | Model | ID | Ollama Tag | Base Model | RAM / VRAM | Description & Workload |
 | :--- | :--- | :--- | :---: | :--- | :--- |
 | **BANTAI Lite** ⚡ | `lite` | `bantai-lite` | `qwen2.5:3b` (3B) | 4 GB RAM · CPU-ready | Fast & lightweight for everyday questions, quick replies, mobile, and 4 GB RAM laptops without a dedicated GPU. |
-| **BANTAI Pro** 🧠 *(Default)* | `pro` | `bantai-pro` | `qwen2.5:7b` (7B) | 8 GB RAM · 6 GB VRAM | Balanced intelligence for accurate engineering, coding, structured reasoning, document Q&A, and English/Hinglish. |
+| **BANTAI Pro** 🧠 *(Default)* | `pro` | `bantai-pro` | `qwen2.5:7b` (7B) | 8 GB RAM · 6 GB VRAM | Balanced intelligence for software engineering, structured reasoning, document Q&A, and English/Hinglish. |
 
-> If local Ollama is offline, `InferenceService` automatically falls back to BANTAI's deterministic local offline engine so the console remains functional.
+> If local Ollama is offline, `InferenceService` automatically falls back to BANTAI's deterministic local offline engine so the console remains usable.
 
 ---
 
-## Streamlined UI & Minimal Bundle (`frontend/web` & `frontend/mobile`)
+## Architecture & Surfaces (`frontend/web` & `frontend/mobile`)
 
 ### Web Console (`@bantai/web`)
-Built with Next.js 14 App Router and Tailwind CSS in a unified **Bambai Broadsheet & Mechanical Kaali-Peeli** (`#0a0a09` Carbon / `#f4efe4` Newsprint + `#ffb800` Marigold + `#2b3cff` Cobalt) design system (see [DESIGN.md](DESIGN.md)) without heavy client animation libraries (`/` builds to **`33 kB` route / `139 kB` First Load JS**):
+Built with Next.js 14 App Router and Tailwind CSS (`frontend/web`):
 
-- **Left Navigation Rail (`GlassIrisNavRail`) & Top Bar (`GlassIrisTopBar`):** Compact navigation with live model selector (`BANTAI Lite` / `BANTAI Pro`), runtime health badge, and 4-mode personality switcher (`Balanced`, `Professional`, `Developer`, `Academic`).
-- **3 Core Views** (`WorkspaceView` and `SettingsView` lazy-loaded with `next/dynamic`):
-  1. **Chat (`ChatView`):** Centered streaming chat canvas preserving Kaali-Peeli Auto branding (`AutoEmblem`), boot loading stage (`AutoPanoramaStage`), inline SSE streaming cursor (`AutoTypingCursor`), suggested prompts, code copy actions, file attachments (`<= 512 KB`), feedback/corrections, and optional browser read-aloud (`ttsEnabled` off by default).
-  2. **Workspace (`WorkspaceView`):** Combines **Notes & Docs** (Memories CRUD + hybrid BM25/Cosine RAG upload & search) and **Tasks & Actions** (autonomous agent planner with TOTP/human-in-the-loop tool authorization) in one uncluttered view.
-  3. **Settings (`SettingsView`):** Displays immutable User UID, encrypted personal profile fields (`phone`, `sex`, `address`), model/Ollama controls, Mobile LAN pairing URL, opt-in learning toggle, TOTP MFA enrollment, password rotation, and GDPR account wipe.
+- **Public Marketing, Auth & Compliance Routes:**
+  - Landing showcase (`/`) featuring interactive 3D visuals (Three.js), live local dispatch / chat preview, scroll storytelling, SEO metadata (`robots.ts`, `sitemap.ts`, `manifest.ts`, `opengraph-image.png`, custom `not-found.tsx`), cookie consent analytics, and dedicated legal/security routes (`/login`, `/signup`, `/auth`, `/thank-you`, `/privacy`, `/terms`, `/data-deletion`, `/ownership`, `/security`).
+- **Desktop Workspace Shell (Rich Black Dark + Light Newsprint Themes):**
+  - Left navigation rail (`GlassIrisNavRail`) with per-icon microinteractions and sliding active indicator across 5 views, shared collapsible `WorkspaceSidebar` (`+ New chat`, `Projects` context manager, `Your library` code block extractor, `Code` mode, `Explore`, `Add-ons`, `Your Bantai`, conversation search/pin/group/sort, and user menu), plus Global Command Palette (`Ctrl/⌘ + Shift + K`).
+- **5 Authenticated Workspace Views** (`WorkspaceView` and `SettingsView` lazy-loaded with `next/dynamic`):
+  1. **Chat (`ChatView`):** Interactive `BittuMascot` (pointer-tracking pupils, blink/wave/sleep/thinking animations), subtle `AmbientParticles`, Claude-style pill composer & welcome card, `/explain` · `/debug` · `/plan` commands, SSE streaming with `AutoTypingCursor`, copyable Markdown code blocks, follow-up action chips, file attachments (`<= 512 KB`), feedback/corrections, voice dictation, and optional browser read-aloud (`ttsEnabled`).
+  2. **Your Bantai (`PersonasView`):** 6 selectable assistant styles (`Dost`, `Mentor`, `Study buddy`, `Exam coach`, `Code senior`, `To the point`) with live sample previews and custom user context bio.
+  3. **Explore (`AppsView`):** Editorial **Discover** showcase (featured workflow spotlight carousel, **Meet the models** for `BANTAI Pro` & `BANTAI Lite`, and 6 one-tap workflow cards) plus **Plugins & Skills** directory (`Popular plugins`, `Popular workflows`, `Trending`, `New`, 20 category filters, `All | Connectors | Skills`, starter prompt launcher, live AES-256-GCM encrypted external API connectors for **`GitHub`**, **`Notion`**, and **`Slack`**, and **Skill Dojo** for built-in, custom, and GitHub/HTTPS URL-imported skills).
+  4. **Notes & Actions (`WorkspaceView`):** Combines **Notes & Docs** (Memories CRUD + hybrid BM25/Cosine RAG upload & search) and **Tasks & Actions** (autonomous agent planner across 13 tools—including GitHub, Notion, Slack, email, calendar, tasks, and reminders—with human-in-the-loop tool authorization inside both **Chat** and **Agent Actions**).
+  5. **Settings (`SettingsView`):** Searchable sidebar (`General`, `Notifications`, `Account`, `Appearance` theme/accent/mascot controls, `Usage` 53-week grid & token summary, `Billing`, `Wallet`, `Model Providers`, `Developer API`, `Project settings`, `Skills`, `Security & Access` with offline SVG TOTP MFA + password management + GDPR account wipe, `Keyboard shortcuts`, `Apps & downloads`, `Archived`, `Privacy & Legal`).
 
 ### Android App (`@bantai/mobile`)
 Lightweight Expo / React Native Android client featuring:
-- Zero unused native navigation dependencies and minimal Android permissions (`INTERNET` only).
-- Hermes JS engine + `withMinimalApk.js` (`enableProguardInReleaseBuilds=true`, `enableShrinkResourcesInReleaseBuilds=true`, `arm64-v8a` target ABI) + `.easignore` build filtering.
-- Pure React Native `Animated` Kaali-Peeli `AutoRoadLoader` (zero extra dependencies) and 4 compact tabs (`Chat`, `Tasks`, `Memory`, `Settings`) with encrypted PII profile management and custom backend URL pairing.
+- Minimal Android permissions (`INTERNET` only) with Hermes JS engine and `withMinimalApk.js` release minification (`arm64-v8a`).
+- Pure React Native `Animated` `AutoRoadLoader` and 4 mobile tabs (`Chat`, `Tasks`, `Memory`, `Settings`) with encrypted PII profile management and custom backend URL pairing.
 
 ---
 
-## Google OAuth & UID-Linked Dual-Database Architecture
+## Multi-Provider Auth & UID-Linked Dual-Database Isolation
 
-- **Identity & Encrypted PII (`MongoUserService`):** Connects lazily to live MongoDB via `MONGODB_URI` (falling back to local JSON storage in offline tests/dev). Assigns every account an immutable **`userId` (UID)**, verifies Google Sign-In tokens via `POST /api/auth/google` (`GOOGLE_CLIENT_ID`), encrypts sensitive fields (`phone`, `address`) at rest using AES-256-GCM (`PII_ENCRYPTION_KEY`), stores `sex`, preferences, and opt-in consent, and enforces a defensive guard blocking any conversation/transcript keys.
-- **Conversation & Workspace Storage (`FirebaseFirestoreService`):** Connects to Cloud Firestore using `FIREBASE_*` credentials or `security/serviceAccountKey.json` (with user-isolated disk fallback in `backend/data/firestore_store/`). Every conversation, message, memory note, task, reminder, and RAG document is isolated and queried strictly by that user's immutable **UID (`userId`)**.
+- **Authentication & Account Security (`backend/src/routes/auth.routes.ts`):**
+  - Supports Email + Password (`POST /api/auth/signup`, `/login`) with Proof-of-Work challenge protection (`GET /api/auth/challenge`), Google OAuth (`POST /api/auth/google`) with password linking (`POST /api/auth/change-password`), SMS Phone OTP (`POST /api/auth/phone/send-otp`, `/verify-otp`), Password Reset (`forgot-password`, `reset-password`), TOTP Authenticator MFA + recovery codes (`/mfa/setup`, `/confirm`, `/disable`, `/verify`), loopback Workstation session (`/workstation-session`), and seeded **Demo Profile** sessions (`/demo-session`, `/demo-reset`).
+  - Double-submit CSRF cookie protection (`bantai_csrf`), HTTP-only session cookies, rate limiting, and `tokenVersion` session revocation.
+- **Identity & Encrypted PII (`MongoUserService`):** Connects lazily to MongoDB via `MONGODB_URI` (falling back cleanly to local disk storage in dev/tests). Assigns every account an immutable **`userId` (UID)**, encrypts sensitive fields (`phone`, `address`) at rest using AES-256-GCM (`PII_ENCRYPTION_KEY`), and blocks conversation transcript storage in user profile records.
+- **Conversation & Workspace Storage (`FirebaseFirestoreService`):** Connects to Cloud Firestore using `FIREBASE_*` credentials or `security/serviceAccountKey.json` (with user-isolated disk fallback in `backend/data/firestore_store/`). Conversations, messages, memory notes, tasks, reminders, and RAG chunks are queried strictly by the authenticated **UID (`userId`)**.
 
 ---
 
 ## MSG-Inspired Personal Memory Engine (`PersonalMemoryService`)
 
-Implemented natively in TypeScript (`backend/src/services/memory/memory.service.ts`) on top of UID-isolated Firestore records without requiring an external graph database:
+Implemented in TypeScript (`backend/src/services/memory/memory.service.ts`) on top of UID-isolated Firestore records:
 
 - **Progressive Hydration (Summary Tier + On-Demand Expansion):** `getFormattedMemoryContext()` injects compact `summary` lines into chat prompts within a strict budget (`maxChars = 1100`, top 6 ranked notes), while full memory expansion (`expandMemories()`) runs on demand when the agent invokes `database_retrieval` (`backend/src/services/agent/tool_registry.service.ts`).
-- **Cue-Dependent Confidence Decay (`missedCues`):** `computeEffectiveConfidence()` evaluates `base * Math.pow(0.95, missedCues)`. Surfaced memories that remain unreferenced across queries accumulate `missedCues` and automatically archive (`status: 'archived'`) once effective confidence drops below `0.25`; relevant hits reset `missedCues` to `0`.
-- **Slot-Aware Contradiction & Tombstoning:** `isContradictingOrSuperseding()` detects updates across entity slots (`database`, `framework`, `language`, `model`, `deploy`) and replacement cues (`instead of`, `switched to`, `ke bajay`, `ab se`) while isolating distinct subcomponents (e.g., `backend` vs `mobile`). Outdated entries are marked `status: 'deprecated'` with `supersededBy` rather than blindly overwritten.
-- **Bilingual Hinglish Extraction & Cross-Script Scoring:** `extractAndStoreMemories()` captures English + Hinglish preferences, goals, projects, and instructions (`mujhe pasand`, `yaad rakhna`, `mera project`), ranked via `tokenizeCrossScript` lexical overlap, 384-dim cosine similarity, effective confidence, and recency boost.
+- **Cue-Dependent Confidence Decay (`missedCues`):** `computeEffectiveConfidence()` evaluates `base * Math.pow(0.95, missedCues)`. Unreferenced memories accumulate `missedCues` and automatically archive (`status: 'archived'`) once effective confidence drops below `0.25`; relevant hits reset `missedCues` to `0`.
+- **Slot-Aware Contradiction & Tombstoning:** `isContradictingOrSuperseding()` detects updates across entity slots (`database`, `framework`, `language`, `model`, `deploy`) and replacement cues (`instead of`, `switched to`, `ke bajay`, `ab se`) while isolating distinct subcomponents (`backend` vs `mobile`). Outdated entries are marked `status: 'deprecated'` with `supersededBy`.
+- **Bilingual Hinglish Extraction & Cross-Script Scoring:** `extractAndStoreMemories()` captures English + Hinglish preferences, goals, projects, and instructions, ranked via `tokenizeCrossScript` lexical overlap, 384-dim cosine similarity, effective confidence, and recency boost.
 
 ---
 
@@ -93,7 +100,7 @@ Implemented natively in TypeScript (`backend/src/services/memory/memory.service.
 ### Prerequisites
 - Node.js v18+ or v20+ and npm v9+
 - [Ollama](https://ollama.com) (recommended for live neural inference)
-- MongoDB & Firebase Admin credentials for production persistence (local JSON fallbacks work automatically out of the box)
+- MongoDB & Firebase Admin credentials for production persistence (local fallbacks work automatically in dev/tests)
 - Python 3.10+ & CUDA GPU (only required to re-run offline QLoRA training)
 
 ### 1. Install Dependencies & Build Shared Types
@@ -163,18 +170,23 @@ npm --workspace=@bantai/mobile run typecheck
 npm test
 npm run test:security
 npm run security:scan
+npm run security:network
 node tests/e2e_browser.mjs
 ```
 
 - `tests/auth.test.ts`: Signup, login, invalid password rejection, protected JWT verification.
+- `tests/auth_threat_vectors.test.ts`: Rate limits, PoW captcha challenges, SMS OTP guards, session revocation.
+- `tests/google_password_linking.test.ts`: Google OAuth login combined with password creation and email+password sign-in.
 - `tests/data_separation.test.ts`: Blocks conversation data in `MongoUserService`; isolates Firestore records by `userId` (UID).
 - `tests/chat_and_tools.test.ts`: Personality prompts, calculator, sandboxed JS execution gate, task manager, live/offline SSE chat streaming.
 - `tests/consent_and_learning.test.ts`: PII redaction, opt-in consent checks, memory/learning gating, dataset export, and buffer purge on withdrawal.
 - `tests/api_functional_integration.test.ts`: End-to-end CRUD, SSE, durable agent plan persistence across restarts, RFC 5545 `.ics` / RFC 5322 `.eml`, bounded `.pdf` ingestion, Hybrid BM25 + Cosine RAG ranking, and GDPR wipe.
 - `tests/collective_and_ratelimit.test.ts`: Model resolution (`lite`/`pro`), MSG Hinglish extraction, subcomponent isolation, `missedCues` archival, active tool hydration, opt-in privacy guarantees, and rate limiting.
 - `tests/four_pillars.test.ts`: Core architectural pillar checks across model routing, data isolation, agent tools, and governance.
+- `tests/skill_importer.test.ts`: Skill CRUD and SSRF-safe GitHub/HTTPS Markdown & JSON skill import validation.
+- `tests/connector_vault.test.ts`: AES-256-GCM connector vault encryption at rest, Slack webhook SSRF guards, GitHub/Notion validation, `ToolRegistryService` approval gating, and Chat-native connector intent routing (`inferenceService.streamChat`).
 - `security/security.test.ts`: CORS allowlist, RBAC, JWT revocation across state reload, TOTP MFA & recovery codes, CSRF double-submit cookies, Google OAuth token verification, forgot-password mail delivery, loopback workstation guard, NoSQL/prototype injection, and rate limiting.
-- `tests/security_static_scan.mjs` & `tests/e2e_browser.mjs`: Static SAST/secret/Docker/Firestore rules scan and headless Chrome full-journey E2E verification across desktop (`1440x900`), tablet (`768x1024`), and mobile (`390x844`).
+- `tests/security_static_scan.mjs`, `tests/security_network_audit.mjs` & `tests/e2e_browser.mjs`: Static SAST/secret/Docker/Firestore rules scan, network exposure checks, and headless Chrome full-journey E2E verification.
 
 ---
 
@@ -193,7 +205,7 @@ bantai/
 │   └── adapters/bantai_v1/   # Genuine LoRA adapter weights & tokenizer
 ├── training/                 # datasets/, scripts/ (train_lora_real.py, eval, registry)
 ├── tests/                    # Jest + Supertest suites, static security scan & browser E2E
-├── docs/                     # System specs, setup guides & UI_Element_req.md
+├── docs/                     # System specs, setup guides & feature inventory
 ├── docker/                   # docker-compose.yml, Dockerfile.backend, Dockerfile.web
 └── security/                 # [GITIGNORED] Private Firebase configs, keys & security checks
 ```
@@ -203,6 +215,6 @@ bantai/
 ## Author & License
 
 **Meet Maru** — Full-Stack Developer, AI/ML Engineering Student  
-GitHub: [github.com/ivengexnce](https://github.com/ivengexnce) · LinkedIn: [linkedin.com/in/meetmaru149](https://www.linkedin.com/in/meetmaru149) · Portfolio: [meetmaru.netlify.app](https://meetmaru.netlify.app)
+Email: `workwithmeetmaru@gmail.com` · GitHub: [github.com/ivengexnce](https://github.com/ivengexnce) · LinkedIn: [linkedin.com/in/meetmaru149](https://www.linkedin.com/in/meetmaru149) · Portfolio: [meetmaru.netlify.app](https://meetmaru.netlify.app)
 
 Distributed under the **Apache 2.0 License**.

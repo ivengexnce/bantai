@@ -36,4 +36,9 @@ router.post('/agent/plan', (req, res) => assistantController.createAgentPlan(req
 router.post('/agent/execute/:planId', (req, res) => assistantController.executeAgentPlan(req, res));
 router.post('/agent/approve-step', (req, res) => assistantController.approveAgentStep(req, res));
 
+router.get('/connectors', (req, res) => assistantController.listConnectors(req, res));
+router.post('/connectors/:provider/connect', (req, res) => assistantController.connectConnector(req, res));
+router.delete('/connectors/:provider', (req, res) => assistantController.disconnectConnector(req, res));
+router.post('/connectors/:provider/run', (req, res) => assistantController.runConnectorAction(req, res));
+
 export default router;

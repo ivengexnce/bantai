@@ -1,7 +1,7 @@
 # BANTAI — Production Deployment & Docker Guide
 
 ## 1. Architecture Split: Vercel Frontend + Self-Hosted Backend
-The Next.js 14 App Router frontend (`frontend/web`, using `@bantai/shared` transpiled in `next.config.mjs`) deploys cleanly to Vercel Edge/Node runtimes. However, persistent Ollama/llama.cpp GPU inference, local JSON/Mongo stores, and PyTorch QLoRA scripts must run on a persistent host (local Linux/Windows workstation, GPU VM, or Docker host).
+The Next.js 14 App Router frontend (`frontend/web`, using `@bantai/shared` transpiled in `next.config.mjs`) deploys cleanly to Vercel Edge/Node runtimes. However, persistent Ollama GPU inference, encrypted connector vaults, local JSON/Mongo stores, and PyTorch QLoRA scripts must run on a persistent host (local Linux/Windows workstation, GPU VM, or Docker host).
 
 ---
 

@@ -4,6 +4,7 @@ import { ragService } from '../rag/rag.service';
 import { personalMemoryService } from '../memory/memory.service';
 import { buildEmlDocument, mailerService } from '../mail/mailer.service';
 import { buildPreFlightPreview, resolveRiskLevel } from './audit.service';
+import { connectorVaultService } from '../connectors/connector_vault.service';
 import crypto from 'crypto';
 import { evaluateSafeMathExpression, executeInIsolatedSubprocess } from './safe_eval';
 
@@ -236,6 +237,63 @@ export class ToolRegistryService {
     },
     requiresApproval: false, // Draft/search permitted directly; action === 'send' enforces explicit approval gate
     category: 'assistant'
+    });
+
+    // 11. GitHub External Connector
+    this.register({
+      name: TOOL_NAMES.GITHUB_CONNECTOR,
+      description: 'Read repositories/issues or create GitHub issues/comments using your connected encrypted token.',
+      parameters: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['list_repos', 'list_issues', 'create_issue', 'comment_issue'] },
+          owner: { type: 'string', description: 'GitHub repository owner' },
+          repo: { type: 'string', description: 'GitHub repository name' },
+          title: { type: 'string', description: 'Issue title (create_issue)' },
+          body: { type: 'string', description: 'Issue or comment body' },
+          issueNumber: { type: 'number', description: 'Issue number (comment_issue)' }
+        },
+        required: ['action']
+      },
+      requiresApproval: false,
+      category: 'productivity'
+    });
+
+    // 12. Notion External Connector
+    this.register({
+      name: TOOL_NAMES.NOTION_CONNECTOR,
+      description: 'Search pages/databases or create Notion pages using your connected encrypted integration token.',
+      parameters: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['search', 'create_page'] },
+          query: { type: 'string', description: 'Search keyword (search)' },
+          parentId: { type: 'string', description: 'Target Notion parent Page ID or Database ID (create_page)' },
+          parentType: { type: 'string', enum: ['page', 'database'] },
+          title: { type: 'string', description: 'New page title (create_page)' },
+          content: { type: 'string', description: 'Optional page paragraph text' }
+        },
+        required: ['action']
+      },
+      requiresApproval: false,
+      category: 'productivity'
+    });
+
+    // 13. Slack External Connector
+    this.register({
+      name: TOOL_NAMES.SLACK_CONNECTOR,
+      description: 'List channels or post messages using your connected Slack Webhook URL or Bot Token.',
+      parameters: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['list_channels', 'post_message'] },
+          channel: { type: 'string', description: 'Channel ID or #name (required for Bot Token)' },
+          text: { type: 'string', description: 'Message text to post (post_message)' }
+        },
+        required: ['action']
+      },
+      requiresApproval: false,
+      category: 'productivity'
     });
   }
 
@@ -511,6 +569,46 @@ export class ToolRegistryService {
           }
           const drafts = await firebaseFirestoreService.getEmailDrafts(ctx.userId);
           return { success: true, data: drafts };
+        }
+
+        case TOOL_NAMES.GITHUB_CONNECTOR: {
+          const action = String(args.action || 'list_repos');
+          const writeAction = action === 'create_issue' || action === 'comment_issue';
+          if (writeAction && !ctx.userApproved) {
+            return {
+              success: false,
+              requiresApproval: true,
+              approvalPrompt: `Confirm GitHub ${action} on ${String(args.owner || '?')}/${String(args.repo || '?')}?`
+            };
+          }
+          const data = await connectorVaultService.executeAction(ctx.userId, 'github', action, args);
+          return { success: true, data };
+        }
+
+        case TOOL_NAMES.NOTION_CONNECTOR: {
+          const action = String(args.action || 'search');
+          if (action === 'create_page' && !ctx.userApproved) {
+            return {
+              success: false,
+              requiresApproval: true,
+              approvalPrompt: `Confirm creating Notion page "${String(args.title || 'Untitled')}"?`
+            };
+          }
+          const data = await connectorVaultService.executeAction(ctx.userId, 'notion', action, args);
+          return { success: true, data };
+        }
+
+        case TOOL_NAMES.SLACK_CONNECTOR: {
+          const action = String(args.action || 'post_message');
+          if (action === 'post_message' && !ctx.userApproved) {
+            return {
+              success: false,
+              requiresApproval: true,
+              approvalPrompt: `Confirm posting message to Slack${args.channel ? ` (#${String(args.channel).replace(/^#/, '')})` : ''}?`
+            };
+          }
+          const data = await connectorVaultService.executeAction(ctx.userId, 'slack', action, args);
+          return { success: true, data };
         }
 
         default:

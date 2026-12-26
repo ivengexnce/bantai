@@ -625,22 +625,416 @@ html[data-theme="light"] .studio-blueprint {
   transform: translateY(0);
 }
 
-/* Chat Message & Code Surfaces */
+/* Chat Message & Code Surfaces (Rich Black Dark Theme) */
+:root,
+.bantai-shell {
+  --bt-shell-bg: #020203;
+  --bt-shell-panel: #050507;
+  --bt-shell-card: #0c0d10;
+  --bt-shell-line: rgba(255, 255, 255, 0.08);
+  --bt-shell-soft: rgba(255, 255, 255, 0.05);
+  --bt-shell-green: #a6e275;
+  --bt-shell-accent-fg: #0c1408;
+  --bt-shell-accent-rgb: 166, 226, 117;
+  --bt-shell-purple: #8b6cf0;
+  --bt-shell-text: #f2f4f2;
+  --bt-shell-mute: #8f9994;
+}
+
+.bantai-shell {
+  background-color: var(--bt-shell-bg);
+  color: var(--bt-shell-text);
+}
+
+.bantai-shell input[type="checkbox"],
+.bantai-shell input[type="radio"] {
+  accent-color: var(--bt-shell-green);
+}
+
+html[data-theme="light"],
+html[data-theme="light"] .bantai-shell {
+  --bt-shell-bg: #eef2ec;
+  --bt-shell-panel: #f7f9f5;
+  --bt-shell-card: #ffffff;
+  --bt-shell-line: rgba(12, 20, 8, 0.12);
+  --bt-shell-soft: rgba(12, 20, 8, 0.05);
+  --bt-shell-green: #4f8f29;
+  --bt-shell-accent-fg: #ffffff;
+  --bt-shell-accent-rgb: 79, 143, 41;
+  --bt-shell-purple: #6d4cd9;
+  --bt-shell-text: #0f1712;
+  --bt-shell-mute: #4b5750;
+}
+
+.app-workspace-frame {
+  border-radius: 20px;
+  border: 1px solid var(--bt-shell-line);
+  background:
+    radial-gradient(800px 420px at 55% -120px, rgba(var(--bt-shell-accent-rgb), 0.09), transparent 70%),
+    radial-gradient(600px 400px at 100% 100%, rgba(139, 108, 240, 0.045), transparent 70%),
+    var(--bt-shell-panel);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 20px 60px rgba(0, 0, 0, 0.75);
+}
+
+html[data-theme="light"] .app-workspace-frame {
+  background:
+    radial-gradient(800px 420px at 55% -120px, rgba(var(--bt-shell-accent-rgb), 0.18), transparent 70%),
+    radial-gradient(600px 400px at 100% 100%, rgba(139, 108, 240, 0.08), transparent 70%),
+    var(--bt-shell-panel);
+  box-shadow: 0 12px 36px rgba(15, 23, 18, 0.08);
+}
+
+.bittu-side-tint {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(var(--bt-shell-accent-rgb), 0.045),
+      rgba(255, 255, 255, 0.005) 35%,
+      rgba(139, 108, 240, 0.03)
+    ),
+    var(--bt-shell-panel, #050507);
+}
+
+.bittu-new-chat {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(#0b0c0f, #0b0c0f) padding-box,
+    linear-gradient(110deg, var(--bt-shell-green, #a6e275), rgba(255, 255, 255, 0.08), #8b6cf0, var(--bt-shell-green, #a6e275)) border-box;
+  background-size: 100% 100%, 250% 100%;
+  animation: bittuBorderFlow 5s linear infinite;
+}
+
+html[data-theme="light"] .bittu-new-chat {
+  background:
+    linear-gradient(#ffffff, #ffffff) padding-box,
+    linear-gradient(110deg, var(--bt-shell-green, #4f8f29), rgba(12, 20, 8, 0.14), #6d4cd9, var(--bt-shell-green, #4f8f29)) border-box;
+  background-size: 100% 100%, 250% 100%;
+}
+
+.bittu-new-chat:hover {
+  box-shadow: 0 0 22px rgba(var(--bt-shell-accent-rgb), 0.24);
+  transform: translateY(-1px);
+}
+
+.bittu-brand-sheen {
+  background: linear-gradient(90deg, #ffffff, var(--bt-shell-green, #a6e275), #8b6cf0, #ffffff);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: bittuSheen 8s linear infinite;
+}
+
+html[data-theme="light"] .bittu-brand-sheen {
+  background: linear-gradient(90deg, #0f1712, var(--bt-shell-green, #4f8f29), #6d4cd9, #0f1712);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.bittu-ask-heading {
+  background: linear-gradient(180deg, #ffffff 30%, #b9c4bd);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+html[data-theme="light"] .bittu-ask-heading {
+  background: linear-gradient(180deg, #0f1712 30%, #4b5750);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.bittu-glass-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.043), rgba(255, 255, 255, 0.012));
+  border: 1px solid var(--bt-shell-line);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+html[data-theme="light"] .bittu-glass-card {
+  background: #ffffff;
+  border: 1px solid var(--bt-shell-line);
+}
+
+.bittu-spotlight-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.bittu-spotlight-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 250ms ease;
+  background: radial-gradient(180px circle at var(--x, 50%) var(--y, 50%), rgba(166, 226, 117, 0.14), transparent 70%);
+}
+
+.bittu-spotlight-card:hover::after {
+  opacity: 1;
+}
+
+.bittu-composer-box {
+  position: relative;
+  z-index: 20;
+  background: rgba(16, 17, 20, 0.96);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 20px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 26px rgba(0, 0, 0, 0.48);
+}
+
+.bittu-composer-pill {
+  position: relative;
+  z-index: 20;
+  background: rgba(16, 17, 20, 0.96);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 26px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="light"] .bittu-composer-pill {
+  background: #ffffff;
+  border: 1px solid rgba(12, 20, 8, 0.14);
+  box-shadow: 0 6px 20px rgba(15, 23, 18, 0.07);
+}
+
+.bittu-composer-pill:focus-within {
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+html[data-theme="light"] .bittu-composer-pill:focus-within {
+  border-color: rgba(12, 20, 8, 0.28);
+}
+
+.bittu-composer-box textarea:focus,
+.bittu-composer-box textarea:focus-visible,
+.bittu-composer-pill textarea:focus,
+.bittu-composer-pill textarea:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="light"] .bittu-composer-box {
+  background: #ffffff;
+  border: 1px solid rgba(12, 20, 8, 0.14);
+  box-shadow: 0 10px 28px rgba(15, 23, 18, 0.07);
+}
+
+.bittu-composer-box:focus-within {
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 14px 38px rgba(0, 0, 0, 0.44);
+}
+
+html[data-theme="light"] .bittu-composer-box:focus-within {
+  border-color: rgba(12, 20, 8, 0.28);
+  box-shadow: 0 12px 32px rgba(15, 23, 18, 0.1);
+}
+
+.bittu-send-btn {
+  background: var(--bt-shell-green, #a6e275);
+  color: var(--bt-shell-accent-fg, #0c1408);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.bittu-send-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.bittu-composer-box::before,
+.bittu-composer-pill::before {
+  content: '';
+  position: absolute;
+  right: 18px;
+  bottom: calc(100% - 8px);
+  width: 70px;
+  height: 56px;
+  background: var(--bittu-pic) center / contain no-repeat;
+  opacity: 0;
+  transform: translateY(24px) scale(0.5);
+  transition: opacity 250ms ease, transform 350ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  pointer-events: none;
+  z-index: 20;
+}
+
+.bittu-composer-box:has(textarea:not(:placeholder-shown))::before,
+.bittu-composer-pill:has(textarea:not(:placeholder-shown))::before {
+  opacity: 1;
+  transform: none;
+}
+
+.bittu-svg {
+  overflow: visible;
+  animation: bittuBob 3s ease-in-out infinite;
+}
+
+.bittu-svg .bittu-led {
+  animation: bittuLed 1.6s steps(2) infinite;
+}
+
+.bittu-svg .bittu-eye {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: bittuBlink 4s infinite;
+}
+
+.bittu-svg .bittu-arm {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  animation: bittuHello 4s infinite;
+}
+
+.bittu-svg:hover .bittu-arm,
+.bittu-happy .bittu-svg .bittu-arm {
+  animation: bittuHelloFast 600ms infinite;
+}
+
+.bittu-typing .bittu-svg {
+  animation-duration: 1.2s;
+}
+
+.bittu-typing .bittu-svg .bittu-brow {
+  transform: translateY(-3px);
+}
+
+.bittu-thinking .bittu-svg {
+  animation: bittuBob 500ms ease-in-out infinite;
+}
+
+.bittu-thinking .bittu-svg .bittu-led {
+  animation-duration: 300ms;
+}
+
+.bittu-sleep .bittu-svg .bittu-led {
+  animation: none;
+  opacity: 0.3;
+}
+
+.bittu-sleep .bittu-pupils {
+  transform: scaleY(0.16) !important;
+  transform-origin: 70px 64px;
+}
+
+.bittu-svg.bittu-jump {
+  animation: bittuJump 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bittu-say-bump {
+  animation: bittuBump 300ms ease-out;
+}
+
+.rail-wiggle svg,
+.rail-wiggle img,
+.rail-hop svg,
+.rail-turn svg,
+.rail-lift svg,
+.rail-spin svg {
+  transition: transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transform-origin: center;
+  will-change: transform;
+}
+
+.rail-wiggle:is(:hover, :focus-visible, [data-pop="true"]) svg,
+.rail-wiggle:is(:hover, :focus-visible, [data-pop="true"]) img {
+  animation: railWiggle 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rail-hop:is(:hover, :focus-visible, [data-pop="true"]) svg {
+  animation: railHop 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rail-turn:is(:hover, :focus-visible, [data-pop="true"]) svg {
+  transform: rotate(90deg);
+}
+
+.rail-lift:is(:hover, :focus-visible, [data-pop="true"]) svg {
+  transform: translateY(-2px) scale(1.1);
+}
+
+.rail-spin svg {
+  transition: transform 480ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.rail-spin:is(:hover, :focus-visible, [data-pop="true"]) svg {
+  transform: rotate(120deg);
+}
+
+@keyframes bittuBob {
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes bittuBlink {
+  96% { transform: scaleY(0.1); }
+}
+
+@keyframes bittuLed {
+  50% { opacity: 0.35; }
+}
+
+@keyframes bittuHello {
+  0%, 80%, 100% { transform: rotate(0); }
+  85%, 95% { transform: rotate(-130deg); }
+  90% { transform: rotate(-100deg); }
+}
+
+@keyframes bittuHelloFast {
+  0%, 100% { transform: rotate(-130deg); }
+  50% { transform: rotate(-95deg); }
+}
+
+@keyframes bittuJump {
+  30% { transform: translateY(-16px) rotate(-6deg); }
+  60% { transform: translateY(0) scale(1.08, 0.9); }
+}
+
+@keyframes bittuBump {
+  50% { transform: scale(1.06); }
+}
+
+@keyframes bittuSheen {
+  to { background-position: -300% 0; }
+}
+
+@keyframes bittuBorderFlow {
+  to { background-position: 0 0, -250% 0; }
+}
+
+@keyframes railWiggle {
+  0% { transform: rotate(0deg); }
+  28% { transform: rotate(-13deg) scale(1.06); }
+  62% { transform: rotate(11deg) scale(1.04); }
+  84% { transform: rotate(-4deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes railHop {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-4px) scale(1.08); }
+  75% { transform: translateY(1px) scale(0.97); }
+  100% { transform: translateY(0) scale(1); }
+}
+
 .bubble-user {
-  background-color: var(--y);
-  color: #14110f;
-  border: 2px solid #14110f;
-  border-radius: 14px;
-  border-top-right-radius: 4px;
-  box-shadow: 3px 3px 0 #14110f;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--bt-shell-text, #f2f4f2);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 18px;
+}
+
+html[data-theme="light"] .bubble-user {
+  background: rgba(12, 20, 8, 0.07);
+  color: #0f1712;
+  border: 1px solid rgba(12, 20, 8, 0.1);
 }
 
 .bubble-assistant {
-  background-color: var(--s1);
-  color: var(--t);
-  border: 1.5px solid var(--line);
-  border-radius: 12px;
-  line-height: 1.65;
+  background-color: transparent;
+  color: var(--bt-shell-text, #f2f4f2);
+  border: 0;
+  border-radius: 0;
+  line-height: 1.7;
 }
 
 .code-block-surface {
@@ -759,4 +1153,355 @@ html[data-theme="light"] .studio-blueprint {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Desktop Feature Parity: Working Accent Colors, Text Size, Reduce Motion, Hide Mascot & Compact Messages */
+html[data-accent="violet"] .bantai-shell {
+  --bt-shell-green: #a78bfa;
+  --bt-shell-accent-fg: #0f0a1e;
+  --bt-shell-accent-rgb: 167, 139, 250;
+}
+html[data-theme="light"][data-accent="violet"] .bantai-shell {
+  --bt-shell-green: #7c3aed;
+  --bt-shell-accent-fg: #ffffff;
+  --bt-shell-accent-rgb: 124, 58, 237;
+}
+
+html[data-accent="blue"] .bantai-shell {
+  --bt-shell-green: #6fb7e8;
+  --bt-shell-accent-fg: #071926;
+  --bt-shell-accent-rgb: 111, 183, 232;
+}
+html[data-theme="light"][data-accent="blue"] .bantai-shell {
+  --bt-shell-green: #0284c7;
+  --bt-shell-accent-fg: #ffffff;
+  --bt-shell-accent-rgb: 2, 132, 199;
+}
+
+html[data-accent="orange"] .bantai-shell {
+  --bt-shell-green: #ffa45c;
+  --bt-shell-accent-fg: #1c0c02;
+  --bt-shell-accent-rgb: 255, 164, 92;
+}
+html[data-theme="light"][data-accent="orange"] .bantai-shell {
+  --bt-shell-green: #d9530f;
+  --bt-shell-accent-fg: #ffffff;
+  --bt-shell-accent-rgb: 217, 83, 15;
+}
+
+html[data-text-size="large"]:has(.bantai-shell) {
+  font-size: 18px;
+}
+
+html[data-text-size="small"]:has(.bantai-shell) {
+  font-size: 14px;
+}
+
+html[data-text-size="large"] .bantai-chat-msg .bubble-user,
+html[data-text-size="large"] .bantai-chat-msg .bubble-assistant {
+  font-size: 16.5px;
+  line-height: 1.65;
+}
+
+html[data-text-size="small"] .bantai-chat-msg .bubble-user,
+html[data-text-size="small"] .bantai-chat-msg .bubble-assistant {
+  font-size: 13px;
+  line-height: 1.48;
+}
+
+body.calm *,
+body.calm *::before,
+body.calm *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+body.nomascot .bittu-mascot-wrap,
+body.nomascot .bittu-mascot-block,
+body.nomascot .bittu-say-pill,
+body.nomascot .bittu-running-strip,
+body.nomascot .bittu-composer-box::before,
+body.nomascot .bittu-composer-pill::before {
+  display: none !important;
+}
+
+body.compact .bantai-chat-list > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 8px !important;
+}
+
+body.compact .bantai-chat-msg .bubble-user {
+  padding: 6px 12px !important;
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+  border-radius: 14px !important;
+}
+
+body.compact .bantai-chat-msg .bubble-assistant {
+  font-size: 13.5px !important;
+  line-height: 1.45 !important;
+}
+
+body.compact .bantai-chat-msg {
+  margin-top: 4px !important;
+  margin-bottom: 4px !important;
+}
+
+.bittu-tool-card {
+  --tool-c: #ffd23f;
+  border: 2px solid color-mix(in srgb, var(--tool-c) 40%, transparent);
+  border-radius: 6px 24px 6px 24px;
+  background: #111315;
+  box-shadow: 5px 5px 0 color-mix(in srgb, var(--tool-c) 30%, transparent);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.bittu-tool-card[data-variant="coral"] {
+  --tool-c: #ff7a59;
+}
+
+.bittu-tool-card[data-variant="violet"] {
+  --tool-c: #8b6cf0;
+}
+
+html[data-theme="light"] .bittu-tool-card {
+  background: #ffffff;
+}
+
+.bittu-tool-card:hover {
+  transform: translate(-3px, -3px);
+  border-color: var(--tool-c);
+  box-shadow: 9px 9px 0 color-mix(in srgb, var(--tool-c) 45%, transparent);
+}
+
+.bittu-sw {
+  width: 30px;
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+  position: relative;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease;
+}
+
+html[data-theme="light"] .bittu-sw {
+  background: rgba(12, 20, 8, 0.18);
+}
+
+.bittu-sw::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  transition: left 0.2s ease;
+}
+
+[aria-pressed="true"] .bittu-sw {
+  background: var(--bt-shell-green, #a6e275);
+}
+
+[aria-pressed="true"] .bittu-sw::after {
+  left: 16px;
+}
+
+@keyframes bittuDealCard {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.92);
+  }
+}
+
+.bittu-deal-card {
+  animation: bittuDealCard 0.36s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+
+@keyframes bittuSidebarSwap {
+  from {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes bittuSidebarStagger {
+  from {
+    opacity: 0;
+    transform: translate3d(-6px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.bittu-sidebar-swap {
+  animation: bittuSidebarSwap 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bittu-sidebar-stagger > * {
+  animation: bittuSidebarStagger 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.bittu-sidebar-stagger > *:nth-child(1) { animation-delay: 15ms; }
+.bittu-sidebar-stagger > *:nth-child(2) { animation-delay: 35ms; }
+.bittu-sidebar-stagger > *:nth-child(3) { animation-delay: 55ms; }
+.bittu-sidebar-stagger > *:nth-child(4) { animation-delay: 75ms; }
+.bittu-sidebar-stagger > *:nth-child(5) { animation-delay: 95ms; }
+.bittu-sidebar-stagger > *:nth-child(6) { animation-delay: 115ms; }
+.bittu-sidebar-stagger > *:nth-child(7) { animation-delay: 135ms; }
+.bittu-sidebar-stagger > *:nth-child(8) { animation-delay: 155ms; }
+
+.bittu-side-row {
+  position: relative;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.bittu-side-row::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at 0% 50%, rgba(var(--bt-shell-accent-rgb), 0.14), transparent 72%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.bittu-side-row:hover::after {
+  opacity: 1;
+}
+
+.bittu-side-row:hover {
+  transform: translate3d(2px, 0, 0);
+}
+
+@keyframes bittuCardEnterNext {
+  from {
+    opacity: 0;
+    transform: translate3d(14px, 0, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes bittuCardEnterPrev {
+  from {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes bittuTraceCascade {
+  from {
+    opacity: 0;
+    transform: translate3d(8px, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.bittu-card-enter-next {
+  animation: bittuCardEnterNext 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bittu-card-enter-prev {
+  animation: bittuCardEnterPrev 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bittu-trace-cascade {
+  animation: bittuTraceCascade 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bittu-3d-card {
+  transform-style: preserve-3d;
+  transform: perspective(1200px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(0);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.2s ease;
+  will-change: transform;
+}
+
+.bittu-3d-card:hover {
+  transform: perspective(1200px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-2px);
+  box-shadow: 0 10px 26px rgba(12, 20, 8, 0.08);
+}
+
+html[data-theme="dark"] .bittu-3d-card:hover {
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+}
+
+.bittu-3d-sheen {
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.065), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.bittu-3d-card:hover .bittu-3d-sheen {
+  opacity: 1;
+}
+
+.bittu-art-mask {
+  -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.88) 10%, rgba(0, 0, 0, 0.42) 48%, transparent 88%);
+  mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.88) 10%, rgba(0, 0, 0, 0.42) 48%, transparent 88%);
+}
+
+.bittu-3d-pop {
+  transform: translateZ(10px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bittu-sidebar-swap,
+  .bittu-sidebar-stagger > *,
+  .bittu-card-enter-next,
+  .bittu-card-enter-prev,
+  .bittu-trace-cascade {
+    animation: none !important;
+  }
+  .bittu-side-row:hover,
+  .bittu-3d-card {
+    transform: none !important;
+  }
+}
+
+/* Subtle code-block scrollbars in both Obsidian Dark and Light Newsprint */
+.bantai-shell pre {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 23, 18, 0.24) transparent;
+}
+
+.bantai-shell pre::-webkit-scrollbar {
+  height: 7px;
+  width: 7px;
+}
+
+.bantai-shell pre::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.bantai-shell pre::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 18, 0.22);
+  border-radius: 9999px;
+}
+
+html[data-theme="dark"] .bantai-shell pre {
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+html[data-theme="dark"] .bantai-shell pre::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+html[data-theme="dark"] .bantai-shell pre::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
 }

@@ -8,14 +8,20 @@ import { personalMemoryService } from '../services/memory/memory.service';
 import { ragService } from '../services/rag/rag.service';
 import { sanitizeForLog, sendInternalError, sendResourceError } from '../utils/security';
 import { learningService } from '../services/learning/learning.service';
+import { connectorVaultService } from '../services/connectors/connector_vault.service';
+import { importSkillFromExternalUrl } from '../services/skills/skill-importer.service';
 import { detectNextTurnComplaint, QUALITY_EXPORT_THRESHOLD, scoreFromMessageSignals } from '../services/learning/signal_scoring';
 import {
   CreateConversationSchema,
+  UpdateConversationSchema,
   SendMessageRequestSchema,
   MessageFeedbackSchema,
   MessageSignalSchema,
+  UpsertUserSkillSchema,
+  ImportSkillUrlSchema,
   FirestoreConversation,
   FirestoreMessage,
+  FirestoreUserSkill,
   MessageSignals,
   ChatStreamChunk,
   ToolCallExecution
@@ -85,10 +91,28 @@ export class ChatController {
 
   async getConversations(req: AuthenticatedRequest, res: Response) {
     try {
-      const list = await firebaseFirestoreService.getConversations(req.user!.userId);
+      const includeArchived = req.query.includeArchived === '1' || req.query.includeArchived === 'true';
+      const list = await firebaseFirestoreService.getConversations(req.user!.userId, includeArchived);
       return res.json({ success: true, data: list });
     } catch (err) {
       return sendInternalError(res, 'ChatController.getConversations', err);
+    }
+  }
+
+  async updateConversation(req: AuthenticatedRequest, res: Response) {
+    try {
+      const parsed = UpdateConversationSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
+      }
+      const updated = await firebaseFirestoreService.updateConversation(
+        req.user!.userId,
+        req.params.id,
+        parsed.data
+      );
+      return res.json({ success: true, data: updated });
+    } catch (err) {
+      return sendResourceError(res, 'ChatController.updateConversation', err);
     }
   }
 
@@ -194,7 +218,7 @@ export class ChatController {
       }
 
       const userId = req.user!.userId;
-      const { conversationId, content, personalityMode, modelId, regenerateOfMessageId } = parsed.data;
+      const { conversationId, content, personalityMode, modelId, regenerateOfMessageId, extraInstructions } = parsed.data;
 
       const conv = await firebaseFirestoreService.getConversationById(userId, conversationId);
       if (!conv) {
@@ -230,18 +254,37 @@ export class ChatController {
       personalMemoryService.extractAndStoreMemories(userId, content, conversationId)
         .catch(err => console.warn('[ChatController.memory]', sanitizeForLog(err)));
 
-      const [, userProfile, memoryContext, ragResults, priorHistory] = await Promise.all([
+      const [, userProfile, memoryContext, ragResults, priorHistory, userSkills, connectors] = await Promise.all([
         firebaseFirestoreService.addMessage(userMessage),
         mongoUserService.findById(userId),
         personalMemoryService.getFormattedMemoryContext(userId, content),
         ragService.searchRelevant(userId, content, 2),
-        firebaseFirestoreService.getMessages(userId, conversationId)
+        firebaseFirestoreService.getMessages(userId, conversationId),
+        firebaseFirestoreService.getUserSkills(userId),
+        connectorVaultService.listConnections(userId).catch(() => [])
       ]);
 
       const userName = userProfile?.name || 'User';
       const userContext = `USER DISPLAY NAME: ${userName}`;
+      const connectedSummary = connectors
+        .filter(c => c.connected)
+        .map(c => `${c.provider}${c.accountLabel ? ` (${c.accountLabel})` : ''}`)
+        .join(', ');
 
-      let contextAdditions = `${userContext}\n\n${memoryContext || ''}`.trim();
+      let contextAdditions = `${userContext}\nCONNECTED EXTERNAL APPS: ${connectedSummary || 'None connected yet (user can connect GitHub, Notion, or Slack in Explore -> Plugins)'}\n\n${memoryContext || ''}`.trim();
+
+      if (extraInstructions && extraInstructions.trim()) {
+        contextAdditions = `${contextAdditions}\n\nUSER WORKSPACE CONTEXT & ACTIVE SKILLS:\n${extraInstructions.trim().slice(0, 2000)}`;
+      } else if (userSkills.some(s => s.enabled)) {
+        const activeSkillInst = userSkills
+          .filter(s => s.enabled)
+          .map(s => s.instruction)
+          .join(' ')
+          .slice(0, 1500);
+        if (activeSkillInst) {
+          contextAdditions = `${contextAdditions}\n\nACTIVE USER SKILLS:\n${activeSkillInst}`;
+        }
+      }
 
       if (ragResults.length > 0) {
         const ragContext = `RELEVANT KNOWLEDGE BASE PASSAGES:\n` +
@@ -364,6 +407,92 @@ export class ChatController {
         res.write(`data: ${JSON.stringify({ type: 'error', error: 'Stream terminated due to server error' })}\n\n`);
         res.end();
       }
+    }
+  }
+
+  async getSkills(req: AuthenticatedRequest, res: Response) {
+    try {
+      const skills = await firebaseFirestoreService.getUserSkills(req.user!.userId);
+      return res.json({ success: true, data: skills });
+    } catch (err) {
+      return sendInternalError(res, 'ChatController.getSkills', err);
+    }
+  }
+
+  async upsertSkill(req: AuthenticatedRequest, res: Response) {
+    try {
+      const parsed = UpsertUserSkillSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
+      }
+
+      const userId = req.user!.userId;
+      const { id, name, desc, instruction, enabled, sourceUrl, builtinKey } = parsed.data;
+      const allExisting = await firebaseFirestoreService.getUserSkills(userId);
+
+      const existing = id
+        ? await firebaseFirestoreService.getUserSkillById(userId, id)
+        : builtinKey
+        ? allExisting.find(s => s.builtinKey === builtinKey) || null
+        : null;
+
+      if (id && !existing) {
+        return res.status(404).json({ success: false, error: 'Skill not found' });
+      }
+
+      const duplicateName = allExisting.some(
+        s => s.id !== existing?.id && s.name.trim().toLowerCase() === name.trim().toLowerCase()
+      );
+      if (duplicateName && !builtinKey) {
+        return res.status(409).json({ success: false, error: 'A skill with this name already exists.' });
+      }
+
+      const now = new Date().toISOString();
+      const record: FirestoreUserSkill = {
+        id: existing?.id || `skill_${crypto.randomBytes(8).toString('hex')}`,
+        userId,
+        name: name.trim(),
+        desc: (desc || '').trim(),
+        instruction: instruction.trim(),
+        enabled: enabled ?? true,
+        ...(sourceUrl && sourceUrl.trim() ? { sourceUrl: sourceUrl.trim() } : {}),
+        ...(builtinKey && builtinKey.trim() ? { builtinKey: builtinKey.trim() } : existing?.builtinKey ? { builtinKey: existing.builtinKey } : {}),
+        createdAt: existing?.createdAt || now,
+        updatedAt: now
+      };
+
+      const saved = await firebaseFirestoreService.upsertUserSkill(record);
+      return res.json({ success: true, data: saved });
+    } catch (err) {
+      return sendInternalError(res, 'ChatController.upsertSkill', err);
+    }
+  }
+
+  async deleteSkill(req: AuthenticatedRequest, res: Response) {
+    try {
+      const ok = await firebaseFirestoreService.deleteUserSkill(req.user!.userId, req.params.id);
+      if (!ok) {
+        return res.status(404).json({ success: false, error: 'Skill not found' });
+      }
+      return res.json({ success: true });
+    } catch (err) {
+      return sendInternalError(res, 'ChatController.deleteSkill', err);
+    }
+  }
+
+  async importSkillFromUrl(req: AuthenticatedRequest, res: Response) {
+    try {
+      const parsed = ImportSkillUrlSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ success: false, error: parsed.error.issues[0].message });
+      }
+      const imported = await importSkillFromExternalUrl(parsed.data.url);
+      return res.json({ success: true, data: imported });
+    } catch (err) {
+      return res.status(400).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Failed to import skill from URL'
+      });
     }
   }
 }

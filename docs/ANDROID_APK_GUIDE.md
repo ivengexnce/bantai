@@ -6,19 +6,20 @@ The BANTAI mobile client (`frontend/mobile`, package `ai.bantai.app`) is built w
 ---
 
 ## 2. Current Mobile Client Screens (`frontend/mobile/App.tsx`)
-- **Authentication Screen:** Sign In & Create Account forms wired to `/api/auth/login` and `/api/auth/signup`, persisting JWT in `AsyncStorage` (`bantai_token`).
-- **Top Header Bar:** Displays `BANTAI` wordmark and active local model selector alongside the user's mode preference (`balanced`).
-- **Bottom Navigation Bar (`CHAT`, `TASKS`, `SETTINGS`):**
+- **Authentication Screen:** Sign In & Create Account forms (with optional MFA prompt & custom API URL pairing) communicating with `@bantai/backend` via `frontend/mobile/src/services/api.ts`.
+- **Top Header Bar:** Displays `BANTAI` wordmark, animated `AutoRoadLoader` status, and active local model switcher (`BANTAI Pro` / `BANTAI Lite`).
+- **Bottom Navigation Bar (`CHAT`, `TASKS`, `MEMORY`, `SETTINGS`):**
   - `CHAT`: Scrollable user/assistant bubbles with composer bar.
   - `TASKS`: Personal Assistant Tasks list and task creator input.
-  - `SETTINGS`: Memory isolation status, strict opt-in training status, and Sign Out button.
+  - `MEMORY`: Encrypted UID-isolated personal memory notes viewer & editor.
+  - `SETTINGS`: Memory isolation status, encrypted PII profile settings, strict opt-in training status, custom server URL configuration, and Sign Out button.
 
 ---
 
 ## 3. Prerequisites & Android Manifest Config (`app.json`)
 - **Node.js:** v18+ or v20+
 - **EAS CLI:** `npm install -g eas-cli` (`cli.version >= 9.0.0` per `frontend/mobile/eas.json`)
-- **Configured Permissions (`app.json`):** `INTERNET`, `RECORD_AUDIO`, `VIBRATE`, `RECEIVE_BOOT_COMPLETED`.
+- **Configured Permissions (`app.json`):** Minimal `["INTERNET"]` permission only, with Hermes JS engine (`jsEngine: "hermes"`) and `./withMinimalApk` release minification plugin (`arm64-v8a`).
 
 ### Backend Connectivity (`frontend/mobile/src/services/api.ts`)
 - **Android Emulator:** Uses `http://10.0.2.2:4000/api` (host machine loopback alias).

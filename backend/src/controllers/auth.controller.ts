@@ -11,6 +11,7 @@ import { mailerService } from '../services/mail/mailer.service';
 import { maskPhone, normalizePhoneE164, SmsConfigurationError, smsService } from '../services/sms/sms.service';
 import { stateStore } from '../services/state/state_store.service';
 import { learningService } from '../services/learning/learning.service';
+import { DEMO_USER_EMAIL, DEMO_USER_ID, seedDemoWorkspace } from '../services/demo/demo-seed.service';
 import {
   authSecurityService,
   getNormalizedClientIp,
@@ -1111,6 +1112,71 @@ export class AuthController {
       });
     } catch (err) {
       return sendInternalError(res, 'AuthController.workstationSession', err);
+    }
+  }
+
+  async demoSession(req: Request, res: Response) {
+    try {
+      let user = await mongoUserService.findById(DEMO_USER_ID);
+      if (!user) {
+        const now = new Date().toISOString();
+        const created = await mongoUserService.createUser({
+          userId: DEMO_USER_ID,
+          email: DEMO_USER_EMAIL,
+          name: 'Aarav Sharma',
+          username: 'aarav_demo',
+          role: 'user',
+          status: 'active',
+          preferences: { ...DEFAULT_USER_PREFERENCES },
+          learningConsent: { ...DEFAULT_LEARNING_CONSENT },
+          subscriptionPlan: 'free',
+          createdAt: now,
+          updatedAt: now,
+          lastLoginAt: now,
+          oauthProvider: 'local',
+          isDemo: true,
+          tokenVersion: 0,
+          mfaEnabled: false
+        });
+        user = await mongoUserService.findById(created.userId);
+      } else {
+        await mongoUserService.updateLastLogin(user.userId);
+      }
+
+      if (!user || user.status !== 'active') {
+        return res.status(403).json({ success: false, error: 'Demo profile is unavailable.' });
+      }
+
+      await seedDemoWorkspace(user.userId, false);
+
+      const token = signToken({
+        userId: user.userId,
+        email: user.email,
+        role: user.role,
+        tokenVersion: user.tokenVersion ?? 0
+      });
+      setAuthCookies(res, token, req);
+      const safeUser = await mongoUserService.findSafeProfileById(user.userId);
+
+      return res.json({
+        success: true,
+        data: { user: safeUser, token }
+      });
+    } catch (err) {
+      return sendInternalError(res, 'AuthController.demoSession', err);
+    }
+  }
+
+  async demoReset(req: AuthenticatedRequest, res: Response) {
+    try {
+      const current = await mongoUserService.findById(req.user!.userId);
+      if (!current || (!current.isDemo && current.userId !== DEMO_USER_ID)) {
+        return res.status(403).json({ success: false, error: 'Reset is restricted to the Demo profile.' });
+      }
+      await seedDemoWorkspace(current.userId, true);
+      return res.json({ success: true, data: { reset: true } });
+    } catch (err) {
+      return sendInternalError(res, 'AuthController.demoReset', err);
     }
   }
 

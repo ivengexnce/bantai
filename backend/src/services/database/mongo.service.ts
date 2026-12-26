@@ -21,7 +21,7 @@ export function computePhoneHash(phone?: string): string | undefined {
   return crypto.createHmac('sha256', getPiiKey()).update(`phone:${normalized}`).digest('hex');
 }
 
-function encryptPii(plaintext?: string): string | undefined {
+export function encryptPii(plaintext?: string): string | undefined {
   if (!plaintext) return plaintext;
   if (plaintext.startsWith(PII_ENC_PREFIX)) return plaintext;
   const iv = crypto.randomBytes(12);
@@ -31,7 +31,7 @@ function encryptPii(plaintext?: string): string | undefined {
   return `${PII_ENC_PREFIX}${iv.toString('base64')}:${tag.toString('base64')}:${encrypted.toString('base64')}`;
 }
 
-function decryptPii(stored?: string): string | undefined {
+export function decryptPii(stored?: string): string | undefined {
   if (!stored || !stored.startsWith(PII_ENC_PREFIX)) return stored;
   try {
     const parts = stored.slice(PII_ENC_PREFIX.length).split(':');

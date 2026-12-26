@@ -144,6 +144,12 @@ export const CreateConversationSchema = z.object({
   modelId: z.string().trim().min(1).max(64).default('pro')
 });
 
+export const UpdateConversationSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  isArchived: z.boolean().optional(),
+  isPinned: z.boolean().optional()
+});
+
 export const SendMessageRequestSchema = z.object({
   conversationId: z.string().trim().min(1, 'Conversation ID required').max(128),
   content: z.string().trim().min(1, 'Message content cannot be empty').max(16000, 'Message exceeds 16000 characters'),
@@ -151,7 +157,8 @@ export const SendMessageRequestSchema = z.object({
   modelId: z.string().trim().max(64).optional(),
   attachmentIds: z.array(z.string().max(128)).max(10).optional(),
   enableTools: z.boolean().optional(),
-  regenerateOfMessageId: z.string().trim().min(1).max(128).optional()
+  regenerateOfMessageId: z.string().trim().min(1).max(128).optional(),
+  extraInstructions: z.string().trim().max(2000).optional()
 });
 
 export const MessageFeedbackSchema = z.object({
@@ -164,6 +171,34 @@ export const MessageFeedbackSchema = z.object({
 export const MessageSignalSchema = z.object({
   messageId: z.string().trim().min(1).max(128),
   signal: z.enum(['copied', 'stop_early'])
+});
+
+export const UpsertUserSkillSchema = z.object({
+  id: z.string().trim().min(1).max(128).optional(),
+  name: z.string().trim().min(1, 'Skill name is required').max(40, 'Skill name must be at most 40 characters'),
+  desc: z.string().trim().max(120, 'Description must be at most 120 characters').optional().default(''),
+  instruction: z
+    .string()
+    .trim()
+    .min(1, 'Instructions cannot be empty')
+    .max(1500, 'Instructions must be at most 1500 characters'),
+  enabled: z.boolean().optional().default(true),
+  sourceUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(val => val === '' || /^https:\/\//i.test(val), 'Source URL must start with https://')
+    .optional(),
+  builtinKey: z.string().trim().max(64).optional()
+});
+
+export const ImportSkillUrlSchema = z.object({
+  url: z
+    .string()
+    .trim()
+    .min(8, 'Enter a valid https:// URL')
+    .max(500, 'URL too long')
+    .refine(val => /^https:\/\//i.test(val), 'Only HTTPS URLs are supported')
 });
 
 export const CreateTaskSchema = z.object({

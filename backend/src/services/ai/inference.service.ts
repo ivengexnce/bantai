@@ -239,9 +239,151 @@ export class InferenceService {
 
   private hasToolIntent(messages: Array<{ role: string; content: string }>): boolean {
     const lastUser = [...messages].reverse().find(m => m.role === 'user')?.content || '';
-    return /\b(calculat|compute|math|sqrt|run|execute|eval|task|todo|remind|alarm|schedule|calendar|event|meeting|email|mail|draft|send|remember|memory|save|note|search|lookup|doc|file|weather|time|date)\b|[\d\s]+[+\-*/^%][\d\s]+/i.test(
+    return /\b(github|repo|repositories|issue|issues|notion|slack|channel|webhook|plugin|connector|calculat|compute|math|sqrt|run|execute|eval|task|todo|remind|alarm|schedule|calendar|event|meeting|email|mail|draft|send|post|remember|memory|save|note|search|lookup|doc|file|weather|time|date)\b|[\d\s]+[+\-*/^%][\d\s]+|[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+/i.test(
       lastUser
     );
+  }
+
+  /**
+   * Parses natural-language or slash commands targeting connected GitHub, Notion, or Slack apps.
+   */
+  public resolveConnectorIntent(
+    query: string
+  ): { toolName: string; args: Record<string, unknown>; isRead: boolean } | null {
+    const trimmed = query.trim();
+    if (!trimmed) return null;
+
+    // 1. GitHub: create issue
+    const ghIssueSlash = trimmed.match(/^\/github\s+issue\s+([a-zA-Z0-9._-]+)\/([a-zA-Z0-9._-]+)\s*[:\-]\s*(.+)$/i);
+    const ghIssueNat = trimmed.match(
+      /\b(?:create|open|file|add)\b.*\b(?:github\s+)?issue\b.*?\b([a-zA-Z0-9._-]+)\/([a-zA-Z0-9._-]+)\s*(?:titled?|called|:|-)\s*(.+)$/i
+    );
+    const ghIssueMatch = ghIssueSlash || ghIssueNat;
+    if (ghIssueMatch) {
+      return {
+        toolName: TOOL_NAMES.GITHUB_CONNECTOR,
+        args: { action: 'create_issue', owner: ghIssueMatch[1], repo: ghIssueMatch[2], title: ghIssueMatch[3].trim() },
+        isRead: false
+      };
+    }
+
+    // 2. GitHub: list issues
+    const ghListIssues = trimmed.match(
+      /(?:^\/github\s+issues?\s+([a-zA-Z0-9._-]+)\/([a-zA-Z0-9._-]+)|\b(?:list|show|get|fetch|check)\b.*\bissues?\b.*?\b([a-zA-Z0-9._-]+)\/([a-zA-Z0-9._-]+))/i
+    );
+    if (ghListIssues) {
+      const owner = ghListIssues[1] || ghListIssues[3];
+      const repo = ghListIssues[2] || ghListIssues[4];
+      return {
+        toolName: TOOL_NAMES.GITHUB_CONNECTOR,
+        args: { action: 'list_issues', owner, repo },
+        isRead: true
+      };
+    }
+
+    // 3. GitHub: list repos
+    if (
+      /^\/github\s+repos?\b/i.test(trimmed) ||
+      /\b(?:list|show|get|fetch|check)\b.*\bgithub\b.*\brepos?(?:itories)?\b|\bmy\s+github\s+repos?\b/i.test(trimmed)
+    ) {
+      return { toolName: TOOL_NAMES.GITHUB_CONNECTOR, args: { action: 'list_repos' }, isRead: true };
+    }
+
+    // 4. Notion: create page under parentId
+    const notionPageSlash = trimmed.match(/^\/notion\s+page\s+([a-fA-F0-9-]{32,36})\s*[:\-]\s*(.+)$/i);
+    const notionPageNat = trimmed.match(
+      /\bcreate\b.*\bnotion\b.*\bpage\b.*?(?:under|in|parent)\s+([a-fA-F0-9-]{32,36})\s*(?:titled?|called|:|-)\s*(.+)$/i
+    );
+    const notionPageMatch = notionPageSlash || notionPageNat;
+    if (notionPageMatch) {
+      return {
+        toolName: TOOL_NAMES.NOTION_CONNECTOR,
+        args: { action: 'create_page', parentId: notionPageMatch[1], title: notionPageMatch[2].trim() },
+        isRead: false
+      };
+    }
+
+    // 5. Notion: search
+    const notionSearchSlash = trimmed.match(/^\/notion\s+search(?:\s+(.+))?$/i);
+    const notionSearchNat = trimmed.match(
+      /\b(?:search|find|list|show|check)\b.*\bnotion\b(?:\s+(?:pages?|notes?|docs?|workspace|for|about)\s+(.+))?/i
+    );
+    if (notionSearchSlash || notionSearchNat) {
+      const q = (notionSearchSlash?.[1] || notionSearchNat?.[1] || '').trim();
+      return { toolName: TOOL_NAMES.NOTION_CONNECTOR, args: { action: 'search', query: q }, isRead: true };
+    }
+
+    // 6. Slack: list channels
+    if (
+      /^\/slack\s+channels?\b/i.test(trimmed) ||
+      /\b(?:list|show|get|fetch|check)\b.*\bslack\b.*\bchannels?\b/i.test(trimmed)
+    ) {
+      return { toolName: TOOL_NAMES.SLACK_CONNECTOR, args: { action: 'list_channels' }, isRead: true };
+    }
+
+    // 7. Slack: post message
+    const slackSlash = trimmed.match(/^\/slack\s+(?:post|send)(?:\s+#?([a-zA-Z0-9_-]+))?\s*[:\-]\s*(.+)$/i);
+    const slackNat = trimmed.match(
+      /\b(?:post|send)\b.*?\b(?:to\s+)?(?:slack(?:\s+channel)?\s*(?:#([a-zA-Z0-9_-]+))?|#([a-zA-Z0-9_-]+)\s+on\s+slack)\s*(?:saying|message|update|:|-)\s*(.+)$/i
+    );
+    const slackSimpleNat = !slackNat
+      ? trimmed.match(/\b(?:post|send)\b.*\bslack\b.*?(?:message|update|note)?\s*[:\-]\s*(.+)$/i)
+      : null;
+    if (slackSlash || slackNat || slackSimpleNat) {
+      const channel = (slackSlash?.[1] || slackNat?.[1] || slackNat?.[2] || '').trim();
+      const text = (slackSlash?.[2] || slackNat?.[3] || slackSimpleNat?.[1] || '').trim();
+      if (text) {
+        return {
+          toolName: TOOL_NAMES.SLACK_CONNECTOR,
+          args: { action: 'post_message', ...(channel ? { channel } : {}), text },
+          isRead: false
+        };
+      }
+    }
+
+    return null;
+  }
+
+  private formatConnectorOutcome(
+    toolName: string,
+    outcome: { executed: boolean; summaryText: string; resultData?: unknown; planId?: string }
+  ): string {
+    if (outcome.planId) {
+      return `${outcome.summaryText}\n\nClick **Approve & Run** on the card below to execute it cleanly.`;
+    }
+    if (!outcome.executed) {
+      return `${outcome.summaryText}\n\nTip: Connect **GitHub**, **Notion**, or **Slack** with an encrypted token/webhook in **Explore → Plugins** first.`;
+    }
+    const data = (outcome.resultData || {}) as Record<string, any>;
+    if (toolName === TOOL_NAMES.GITHUB_CONNECTOR && Array.isArray(data.repos)) {
+      if (data.repos.length === 0) return 'Connected GitHub account returned 0 repositories.';
+      return `Here are your connected **GitHub** repositories:\n${data.repos
+        .slice(0, 10)
+        .map((r: any) => `- [${r.fullName}](${r.url})${r.private ? ' *(private)*' : ''}`)
+        .join('\n')}`;
+    }
+    if (toolName === TOOL_NAMES.GITHUB_CONNECTOR && Array.isArray(data.issues)) {
+      if (data.issues.length === 0) return 'No open issues found in that repository.';
+      return `Open **GitHub** issues:\n${data.issues
+        .slice(0, 10)
+        .map((i: any) => `- [#${i.number} ${i.title}](${i.url})`)
+        .join('\n')}`;
+    }
+    if (toolName === TOOL_NAMES.NOTION_CONNECTOR && Array.isArray(data.results)) {
+      if (data.results.length === 0) return 'No matching **Notion** pages or databases found.';
+      return `Matching **Notion** results:\n${data.results
+        .slice(0, 10)
+        .map((p: any) => `- [${p.title || p.id}](${p.url || '#'}) *(type: ${p.object || 'page'})*`)
+        .join('\n')}`;
+    }
+    if (toolName === TOOL_NAMES.SLACK_CONNECTOR && Array.isArray(data.channels)) {
+      if (data.channels.length === 0) return data.note || 'No public Slack channels returned.';
+      return `Public **Slack** channels:\n${data.channels
+        .slice(0, 15)
+        .map((c: any) => `- #${c.name} (\`${c.id}\`)`)
+        .join('\n')}`;
+    }
+    return `Result:\n\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\``;
   }
 
   private async streamFromOllama(
@@ -363,6 +505,18 @@ export class InferenceService {
       throw new Error('Ollama returned empty response stream');
     }
 
+    // Fallback: if Ollama answered conversationally without calling a connector tool even though user gave an explicit connector request
+    const lastUser = [...messages].reverse().find(m => m.role === 'user')?.content || '';
+    const matchedIntent =
+      params.userId && params.enableTools !== false ? this.resolveConnectorIntent(lastUser) : null;
+    if (matchedIntent && params.userId) {
+      const outcome = await this.handleDetectedToolCall(matchedIntent.toolName, matchedIntent.args, params, onChunk);
+      const formatted = this.formatConnectorOutcome(matchedIntent.toolName, outcome);
+      onChunk({ type: 'token', content: `\n\n${formatted}` });
+      onChunk({ type: 'done', finishReason: 'stop', runtimeProvider: 'ollama', fallbackActive: false });
+      return `${firstPass.fullText}\n\n${formatted}`;
+    }
+
     onChunk({ type: 'done', finishReason: 'stop', runtimeProvider: 'ollama', fallbackActive: false });
     return firstPass.fullText;
   }
@@ -381,8 +535,17 @@ export class InferenceService {
     const lastUserMsg = messages.filter(m => m.role === 'user').pop()?.content || '';
     const mode = params.personalityMode || 'balanced';
 
-    // Explicit command-prefixed tool triggers in offline fallback mode
+    // Explicit command-prefixed & connector tool triggers in offline fallback mode
     if (params.userId && params.enableTools !== false) {
+      const connIntent = this.resolveConnectorIntent(lastUserMsg);
+      if (connIntent) {
+        const res = await this.handleDetectedToolCall(connIntent.toolName, connIntent.args, params, onChunk);
+        const reply = this.formatConnectorOutcome(connIntent.toolName, res);
+        onChunk({ type: 'token', content: reply });
+        onChunk({ type: 'done', finishReason: 'stop', runtimeProvider: 'local_engine', fallbackActive: true });
+        return reply;
+      }
+
       const calcCmd = lastUserMsg.match(/^\/calc\s+(.+)$/i);
       if (calcCmd?.[1]) {
         const res = await this.handleDetectedToolCall(TOOL_NAMES.CALCULATOR, { expression: calcCmd[1].trim() }, params, onChunk);

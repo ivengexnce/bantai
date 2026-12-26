@@ -3,17 +3,17 @@
 ## 1. Hybrid Learning Architecture
 BANTAI separates personalization and model adaptation across three distinct mechanisms:
 1. **Personal Memory (`memory.service.ts`):** Stores user preferences, facts, projects, goals, and instructions without modifying model weights.
-2. **RAG Vector Store (`rag.service.ts`):** Retrieves top-k relevant document passages via Hybrid BM25 + 256-d cosine similarity (`0.55 * normBm25 + 0.45 * cosine`) across `.pdf` (via `unpdf`), `.txt`, `.md`, `.csv`, `.json`, and `.log` uploads.
+2. **RAG Vector Store (`rag.service.ts`):** Retrieves top-k relevant document passages via Hybrid BM25 + 384-d cosine similarity (`0.55 * normBm25 + 0.45 * cosine`) across `.pdf` (via `unpdf`), `.txt`, `.md`, `.csv`, `.json`, and `.log` uploads.
 3. **QLoRA Fine-Tuning (`training/scripts/train_lora_real.py`):** Trains genuine 4-bit NormalFloat (NF4) LoRA adapters (`peft` + `bitsandbytes` + `transformers`) with validation splits (`--eval_split`) and all-linear targets (`--all_linear`) on local NVIDIA GPUs and outputs reloadable `.safetensors` weights.
 
 ---
 
-## 2. Strict Opt-In Consent & PII Scrubbing
-Implemented in `backend/src/services/learning/learning.service.ts`:
+## 2. Strict Opt-In Consent, Signal Scoring & PII Scrubbing
+Implemented in `backend/src/services/learning/learning.service.ts` and `signal_scoring.ts`:
 - **Default Off:** `crossUserTrainingOptIn` defaults to `false`. Responses are silently discarded unless explicit opt-in is active and not withdrawn (`withdrawnAt === null`).
 - **Decoupled Controls:** `personalMemoryEnabled` and `crossUserTrainingOptIn` operate independently.
 - **PII Scrubber (`scrubPII`):** Runs before any example enters `approved_examples_buffer.jsonl`, redacting API keys (`sk-...`, `ghp_...`, `AIza...` -> `[REDACTED_TOKEN]`), email addresses (`[REDACTED_EMAIL]`), and phone numbers (`[REDACTED_PHONE]`).
-- **Quality Threshold:** Only examples with `qualityScore >= 0.7` (`up` vote = `1.0`, `down` + user correction = `0.9`) are included in versioned `80 / 10 / 10` (`train.jsonl` / `val.jsonl` / `test.jsonl`) dataset splits.
+- **Quality & Implicit RL/DPO Gate:** Combines explicit thumbs/correction feedback (`up` = `1.0`, `down` + correction = `0.9`) with implicit interaction signals (`agentStepApproved`, `copied`, `stopEarly`, next-turn continuity vs complaint, and `replacedByMessageId` regeneration DPO pairs) via `scoreFromMessageSignals`. Only examples with `qualityScore >= 0.7` enter `80 / 10 / 10` (`train.jsonl` / `val.jsonl` / `test.jsonl`) dataset splits.
 
 ---
 

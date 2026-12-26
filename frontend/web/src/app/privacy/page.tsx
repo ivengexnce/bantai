@@ -19,7 +19,7 @@ export default function PrivacyPolicyPage() {
       lastUpdated="December 18, 2026"
       activePath="/privacy"
     >
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-2.5">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-2.5">
         <h2 className="text-base font-bold text-[var(--t)]">1. Data Fiduciary &amp; Scope</h2>
         <p>
           BANTAI (&ldquo;we&rdquo;, &ldquo;our&rdquo;, &ldquo;platform&rdquo;), developed and operated by{' '}
@@ -31,7 +31,7 @@ export default function PrivacyPolicyPage() {
         </p>
       </section>
 
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-3">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-3">
         <h2 className="text-base font-bold text-[var(--t)]">2. Strict Dual-Database Architecture (What We Collect &amp; Where)</h2>
         <p>
           BANTAI physically separates your account identity from your AI conversations using an immutable{' '}
@@ -61,7 +61,7 @@ export default function PrivacyPolicyPage() {
         </ul>
       </section>
 
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-2.5">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-2.5">
         <h2 className="text-base font-bold text-[var(--t)]">3. Local AI Inference &amp; Google OAuth Limited Use</h2>
         <ul className="list-disc pl-5 space-y-2">
           <li>
@@ -88,14 +88,15 @@ export default function PrivacyPolicyPage() {
         </ul>
       </section>
 
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-2.5">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-2.5">
         <h2 className="text-base font-bold text-[var(--t)]">4. Essential Cookies, Analytics &amp; Mobile Permissions</h2>
         <p>
           Web sessions rely strictly on essential security cookies:{' '}
           <code className="font-mono text-xs">bantai_session</code> (<code className="font-mono text-xs">HttpOnly</code>{' '}
           authentication cookie) and <code className="font-mono text-xs">bantai_csrf</code> (anti-CSRF double-submit
-          protection). Optional privacy-safe analytics only activate if you choose &ldquo;Accept Analytics&rdquo; on the
-          consent banner, and can be updated anytime from Settings. The Android app requests only{' '}
+          protection). Optional privacy-safe analytics only activate if you choose &ldquo;Accept all cookies&rdquo; (or
+          enable analytics under &ldquo;Customize cookie settings&rdquo;), and can be updated anytime from Settings. The
+          Android app requests only{' '}
           <code className="font-mono text-xs">INTERNET</code> permission. Full safeguards are detailed on our{' '}
           <Link href="/security" className="font-bold text-[#92400e] dark:text-[#ffb800] underline">
             Security Architecture
@@ -104,7 +105,7 @@ export default function PrivacyPolicyPage() {
         </p>
       </section>
 
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-2.5">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-2.5">
         <h2 className="text-base font-bold text-[var(--t)]">5. Your Rights &amp; Grievance Redressal (DPDP Act &amp; GDPR)</h2>
         <p>
           Under India&apos;s DPDP Act 2023 and GDPR, you have the right to access and update your personal details (

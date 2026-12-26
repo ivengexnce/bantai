@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AlertCircle, Info, ShieldAlert, X } from 'lucide-react';
+import { X } from 'lucide-react';
 
 export type ToastVariant = 'success' | 'info' | 'warning' | 'error';
 
@@ -20,7 +20,6 @@ interface ToastItem extends Required<Pick<ToastInput, 'title' | 'variant' | 'dur
   actionLabel?: string;
   onAction?: () => void | Promise<void>;
   exiting: boolean;
-  paused: boolean;
 }
 
 interface ToastContextValue {
@@ -33,7 +32,6 @@ const ToastContext = createContext<ToastContextValue>({
   dismissToast: () => {}
 });
 
-/** Stroke-drawn SVG checkmark (Phase 7D Rule #8: Draw the check, never swap statically). */
 export function AnimatedCheck({ size = 16, className = '' }: { size?: number; className?: string }) {
   return (
     <svg
@@ -56,27 +54,11 @@ export function AnimatedCheck({ size = 16, className = '' }: { size?: number; cl
   );
 }
 
-const VARIANT_STYLES: Record<ToastVariant, { border: string; accent: string; badge: string }> = {
-  success: {
-    border: 'border-[#10b981]',
-    accent: 'text-[#10b981]',
-    badge: 'bg-[#10b981]/18 text-[#10b981]'
-  },
-  info: {
-    border: 'border-[#ffc619]',
-    accent: 'text-[#ffc619]',
-    badge: 'bg-[#ffc619]/18 text-[#ffc619]'
-  },
-  warning: {
-    border: 'border-[#fbbf24]',
-    accent: 'text-[#fbbf24]',
-    badge: 'bg-[#fbbf24]/18 text-[#fbbf24]'
-  },
-  error: {
-    border: 'border-[#ef4444]',
-    accent: 'text-[#fca5a5]',
-    badge: 'bg-[#ef4444]/18 text-[#fca5a5]'
-  }
+const VARIANT_DOT: Record<ToastVariant, string> = {
+  success: 'bg-[#a6e275]',
+  info: 'bg-[#8f9994]',
+  warning: 'bg-[#f59e0b]',
+  error: 'bg-[#ef4444]'
 };
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
@@ -97,7 +79,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       setToasts(prev => prev.map(t => (t.id === id ? { ...t, exiting: true } : t)));
       setTimeout(() => {
         setToasts(prev => prev.filter(t => t.id !== id));
-      }, 175);
+      }, 160);
     },
     [clearTimer]
   );
@@ -120,18 +102,22 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         title: input.title,
         description: input.description,
         variant: input.variant || 'success',
-        durationMs: input.durationMs ?? (input.actionLabel ? 6000 : 4200),
+        durationMs: input.durationMs ?? (input.actionLabel ? 5500 : 2600),
         actionLabel: input.actionLabel,
         onAction: input.onAction,
-        exiting: false,
-        paused: false
+        exiting: false
       };
 
-      setToasts(prev => [...prev.slice(-3), item]);
+      setToasts(prev => {
+        const deduped = prev.filter(t => t.title !== item.title || t.variant !== item.variant);
+        const removed = prev.filter(t => t.title === item.title && t.variant === item.variant);
+        removed.forEach(r => clearTimer(r.id));
+        return [...deduped.slice(-1), item];
+      });
       scheduleDismiss(id, item.durationMs);
       return id;
     },
-    [scheduleDismiss]
+    [clearTimer, scheduleDismiss]
   );
 
   useEffect(() => {
@@ -146,94 +132,54 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={{ showToast, dismissToast }}>
       {children}
 
-      {/* Floating Edge-Anchored Notification Stack (Phase 7C + Phase 7D Rule #3 & #9) */}
       <div
         aria-label="System notifications"
-        className="pointer-events-none fixed top-16 inset-x-3 sm:inset-x-auto sm:top-20 sm:right-5 z-50 flex flex-col gap-2.5 sm:w-96"
+        className="pointer-events-none fixed bottom-5 right-4 sm:right-6 z-50 flex flex-col items-end gap-2 max-w-[calc(100vw-2rem)]"
       >
         {toasts.map(toast => {
-          const style = VARIANT_STYLES[toast.variant];
+          const dotColor = VARIANT_DOT[toast.variant];
           return (
             <div
               key={toast.id}
               role={toast.variant === 'error' ? 'alert' : 'status'}
               aria-live={toast.variant === 'error' ? 'assertive' : 'polite'}
-              onMouseEnter={() => {
-                clearTimer(toast.id);
-                setToasts(prev => prev.map(t => (t.id === toast.id ? { ...t, paused: true } : t)));
-              }}
-              onMouseLeave={() => {
-                setToasts(prev => prev.map(t => (t.id === toast.id ? { ...t, paused: false } : t)));
-                scheduleDismiss(toast.id, 2200);
-              }}
-              className={`pointer-events-auto relative overflow-hidden rounded-xl border-2 ${style.border} bg-[#14110f] text-[#f8f6f1] shadow-[5px_5px_0_#14110f] ${
+              onMouseEnter={() => clearTimer(toast.id)}
+              onMouseLeave={() => scheduleDismiss(toast.id, 1800)}
+              className={`pointer-events-auto w-fit max-w-[340px] rounded-xl border border-[var(--bt-shell-line,#ffffff1a)] bg-[var(--bt-shell-card,#0c0d10)] text-[var(--bt-shell-text,#f2f4f2)] backdrop-blur-md shadow-[0_10px_32px_rgba(0,0,0,0.32)] ${
                 toast.exiting ? 'cx-toast-exit' : 'cx-toast-enter'
               }`}
             >
-              <div className="flex items-start gap-3 p-3.5 pr-2">
-                <span
-                  className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${style.badge}`}
-                >
-                  {toast.variant === 'success' ? (
-                    <AnimatedCheck size={16} />
-                  ) : toast.variant === 'error' ? (
-                    <AlertCircle size={16} aria-hidden="true" />
-                  ) : toast.variant === 'warning' ? (
-                    <ShieldAlert size={16} aria-hidden="true" />
-                  ) : (
-                    <Info size={16} aria-hidden="true" />
-                  )}
-                </span>
+              <div className="flex items-center gap-2.5 pl-3.5 pr-1.5 min-h-[44px]">
+                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`} aria-hidden="true" />
 
-                <div className="min-w-0 flex-1 space-y-0.5 pt-0.5">
-                  <p className="text-xs font-black text-white leading-snug">{toast.title}</p>
+                <div className="min-w-0 py-1.5">
+                  <p className="text-[12.5px] font-medium leading-snug">{toast.title}</p>
                   {toast.description && (
-                    <p className="text-[11px] text-[#c8c1b6] leading-relaxed">{toast.description}</p>
-                  )}
-                  {toast.actionLabel && toast.onAction && (
-                    <div className="pt-1">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await toast.onAction?.();
-                          dismissToast(toast.id);
-                        }}
-                        className="min-h-[44px] inline-flex items-center px-3 py-1.5 rounded-lg bg-[#ffc619] text-[#14110f] text-xs font-black hover:bg-[#ffd754]"
-                      >
-                        {toast.actionLabel}
-                      </button>
-                    </div>
+                    <p className="text-[11px] opacity-65 leading-snug mt-0.5">{toast.description}</p>
                   )}
                 </div>
+
+                {toast.actionLabel && toast.onAction && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await toast.onAction?.();
+                      dismissToast(toast.id);
+                    }}
+                    className="min-h-[44px] px-2.5 text-xs font-semibold text-[#2f6f1e] dark:text-[#a6e275] hover:underline shrink-0"
+                  >
+                    {toast.actionLabel}
+                  </button>
+                )}
 
                 <button
                   type="button"
                   onClick={() => dismissToast(toast.id)}
                   aria-label="Dismiss notification"
-                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#c8c1b6] hover:bg-white/10 hover:text-white shrink-0"
+                  className="min-h-[44px] min-w-[32px] inline-flex items-center justify-center rounded-lg opacity-50 hover:opacity-100 transition-opacity shrink-0"
                 >
-                  <X size={15} aria-hidden="true" />
+                  <X size={13} aria-hidden="true" />
                 </button>
-              </div>
-
-              {/* Countdown Progress Track */}
-              <div
-                aria-hidden="true"
-                className="h-[2px] w-full bg-white/10 overflow-hidden"
-              >
-                <div
-                  className={`h-full w-full origin-left ${
-                    toast.variant === 'success'
-                      ? 'bg-[#10b981]'
-                      : toast.variant === 'error'
-                      ? 'bg-[#ef4444]'
-                      : 'bg-[#ffc619]'
-                  }`}
-                  style={{
-                    animation: `cx-toast-countdown ${toast.durationMs}ms linear forwards`,
-                    animationPlayState: toast.paused ? 'paused' : 'running'
-                  }}
-                />
               </div>
             </div>
           );

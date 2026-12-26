@@ -18,7 +18,7 @@ export default function TermsPage() {
       lastUpdated="December 18, 2026"
       activePath="/terms"
     >
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-2.5">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-2.5">
         <h2 className="text-base font-bold text-[var(--t)]">1. Acceptance &amp; Eligibility</h2>
         <p>
           By creating an account, signing in with Google or Phone OTP, or accessing BANTAI, you agree to these Terms and
@@ -32,7 +32,7 @@ export default function TermsPage() {
         </p>
       </section>
 
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-2.5">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-2.5">
         <h2 className="text-base font-bold text-[var(--t)]">2. Accounts, Credentials &amp; Security</h2>
         <p>
           You are responsible for safeguarding your login password, TOTP MFA authenticator codes, one-time recovery
@@ -45,7 +45,7 @@ export default function TermsPage() {
         </p>
       </section>
 
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-2.5">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-2.5">
         <h2 className="text-base font-bold text-[var(--t)]">3. BANTAI Ownership, Open-Source &amp; User Content Rights</h2>
         <ul className="list-disc pl-5 space-y-2">
           <li>
@@ -68,7 +68,7 @@ export default function TermsPage() {
         </ul>
       </section>
 
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-2.5">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-2.5">
         <h2 className="text-base font-bold text-[var(--t)]">4. AI Limitations &amp; Human-in-the-Loop Execution</h2>
         <p>
           Local AI models (<code className="font-mono text-xs">BANTAI Lite</code>,{' '}
@@ -80,7 +80,7 @@ export default function TermsPage() {
         </p>
       </section>
 
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-2.5">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-2.5">
         <h2 className="text-base font-bold text-[var(--t)]">5. Prohibited Uses &amp; Enforcement</h2>
         <p>
           You agree not to use BANTAI to generate malware, conduct unauthorized network intrusion, violate Indian
@@ -90,7 +90,7 @@ export default function TermsPage() {
         </p>
       </section>
 
-      <section className="border-2 border-[var(--line)] bg-[var(--s1)] p-6 space-y-2.5">
+      <section className="rounded-2xl border border-black/10 dark:border-white/[0.08] bg-[var(--s1)] p-6 sm:p-7 space-y-2.5">
         <h2 className="text-base font-bold text-[var(--t)]">6. Disclaimer, Liability Cap &amp; Governing Law</h2>
         <p>
           THE PLATFORM IS PROVIDED &ldquo;AS IS&rdquo; AND &ldquo;AS AVAILABLE&rdquo; WITHOUT WARRANTIES OF ANY KIND,

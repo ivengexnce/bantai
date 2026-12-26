@@ -263,12 +263,12 @@ export function ScrollVault3D({
   return (
     <div
       aria-hidden="true"
-      className="border border-white/20 bg-[#080807] p-4 overflow-hidden select-none"
+      className="rounded-2xl border border-white/[0.08] bg-[#0a0a09] p-4 overflow-hidden select-none"
       style={{ perspective: '900px' }}
     >
       <div className="flex items-center justify-between font-mono text-[10px] text-[#c5bfb2] mb-3">
-        <span>3D ARCHITECTURE STACK</span>
-        <span className="text-[#ffb800] tabular-nums">{Math.round(progress * 100)}% SCRUB</span>
+        <span>SYSTEM LAYERS</span>
+        <span className="text-[#ffb800] tabular-nums">{Math.round(progress * 100)}%</span>
       </div>
       <div
         className="space-y-1.5 transition-transform duration-150 ease-out will-change-transform"
@@ -283,10 +283,10 @@ export function ScrollVault3D({
           return (
             <div
               key={layer.id}
-              className={`border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${
+              className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all duration-200 ${
                 selected
-                  ? 'border-[#ffb800] bg-[#1d1a14] text-white'
-                  : 'border-white/15 bg-[#12110f] text-[#989083]'
+                  ? 'border-[#ffb800]/60 bg-[#181611] text-white'
+                  : 'border-white/10 bg-[#12110f] text-[#989083]'
               }`}
               style={{
                 transform: `translateZ(${zShift.toFixed(1)}px) translateX(${selected ? '6px' : '0px'})`
@@ -471,8 +471,8 @@ export function FocusFrameSlider({
     <div ref={deckRef} data-scroll-deck-3d="1" className="space-y-4">
       {/* Live 3D Scroll-Scrub Progress Indicator */}
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--t2)]">
-          <span>3D SCROLL CAROUSEL · {items[active]?.tag}</span>
+        <div className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--t2)]">
+          <span>CAPABILITIES · {items[active]?.tag}</span>
           <span className="text-[#ffb800] tabular-nums">
             0{active + 1} / 0{count} · {scrubPct}%
           </span>
@@ -516,10 +516,10 @@ export function FocusFrameSlider({
               onClick={() => {
                 if (!isCenter) jumpToSlide(idx);
               }}
-              className={`absolute left-1/2 top-1/2 w-[92%] max-w-[540px] min-h-[235px] sm:min-h-[250px] p-5 sm:p-7 flex flex-col justify-between gap-3.5 transition-[border-color,box-shadow,background-color] duration-200 will-change-transform ${
+              className={`absolute left-1/2 top-1/2 w-[92%] max-w-[540px] min-h-[235px] sm:min-h-[250px] rounded-2xl p-5 sm:p-7 flex flex-col justify-between gap-3.5 transition-[border-color,box-shadow,background-color] duration-200 will-change-transform ${
                 isCenter
-                  ? 'border-2 border-[#ffb800] bg-[#111110] text-[#f7f3e8] shadow-[8px_8px_0_var(--ink)]'
-                  : 'cursor-pointer border border-[var(--line)] bg-[var(--s1)] text-[var(--t)] hover:border-[#ffb800]'
+                  ? 'border border-[#ffb800]/55 bg-[#12110f] text-[#f7f3e8] shadow-[0_24px_60px_rgba(0,0,0,0.45)]'
+                  : 'cursor-pointer border border-[var(--line)] bg-[var(--s1)] text-[var(--t)] hover:border-[#ffb800]/50'
               }`}
               style={{
                 transform: `translate3d(calc(-50% + ${idx * 340}px), -50%, ${-idx * 155}px) rotateY(${Math.max(-44, idx * -23)}deg) scale(${Math.max(0.7, 1 - idx * 0.14)})`,
@@ -577,10 +577,10 @@ export function FocusFrameSlider({
               onClick={() => jumpToSlide(idx)}
               aria-label={`Show slide ${idx + 1}: ${item.title}`}
               aria-current={idx === active ? 'true' : undefined}
-              className={`min-h-[44px] min-w-[44px] font-mono text-xs font-black border transition-colors tabular-nums ${
+              className={`min-h-[44px] min-w-[44px] rounded-full font-mono text-xs font-bold border transition-colors tabular-nums ${
                 idx === active
-                  ? 'bg-[#ffb800] text-[#111110] border-[#111110]'
-                  : 'bg-[var(--s1)] text-[var(--t2)] border-[var(--line)] hover:border-[#ffb800]'
+                  ? 'bg-[#ffb800] text-[#111110] border-[#ffb800]'
+                  : 'bg-[var(--s1)] text-[var(--t2)] border-black/15 dark:border-white/15 hover:border-[#ffb800]'
               }`}
             >
               0{idx + 1}
@@ -593,7 +593,7 @@ export function FocusFrameSlider({
             type="button"
             onClick={() => jumpToSlide(active - 1)}
             aria-label="Previous capability"
-            className="cx-btn min-h-[44px] min-w-[44px] inline-flex items-center justify-center border-2 border-[var(--line)] bg-[var(--s1)] text-[var(--t)] hover:border-[#ffb800]"
+            className="min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center border border-black/15 dark:border-white/15 bg-[var(--s1)] text-[var(--t)] hover:border-[#ffb800] transition-colors"
           >
             <ArrowLeft size={16} aria-hidden="true" />
           </button>
@@ -601,7 +601,7 @@ export function FocusFrameSlider({
             type="button"
             onClick={() => jumpToSlide(active + 1)}
             aria-label="Next capability"
-            className="cx-btn min-h-[44px] min-w-[44px] inline-flex items-center justify-center border-2 border-[var(--line)] bg-[var(--s1)] text-[var(--t)] hover:border-[#ffb800]"
+            className="min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center border border-black/15 dark:border-white/15 bg-[var(--s1)] text-[var(--t)] hover:border-[#ffb800] transition-colors"
           >
             <ArrowRight size={16} aria-hidden="true" />
           </button>
@@ -746,7 +746,7 @@ export function BackToTopPill({ visible }: { visible: boolean }) {
       type="button"
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
       aria-label="Scroll back to top"
-      className="animate-panel-swap cx-btn fixed bottom-[72px] left-4 md:bottom-6 md:left-6 z-30 inline-flex min-h-[44px] items-center gap-1.5 border-2 border-[#111110] bg-[#ffb800] px-4 py-2 font-mono text-xs font-black uppercase text-[#111110] shadow-[3px_3px_0_#111110]"
+      className="animate-panel-swap cx-btn fixed bottom-[76px] right-4 md:bottom-6 md:right-6 z-30 inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-black/15 dark:border-white/15 bg-[var(--s1)] px-4 py-2 font-mono text-xs font-bold uppercase text-[var(--t)] shadow-[0_8px_24px_rgba(0,0,0,0.28)] backdrop-blur-md"
     >
       <ArrowUp size={14} aria-hidden="true" />
       <span>Top</span>

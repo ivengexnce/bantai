@@ -8,10 +8,11 @@ const { withGradleProperties } = require('expo/config-plugins');
  */
 module.exports = function withMinimalApk(config) {
   return withGradleProperties(config, modConfig => {
+    const archs = (process.env.BANTAI_APK_ARCHS || 'arm64-v8a').trim() || 'arm64-v8a';
     const props = [
       { key: 'android.enableProguardInReleaseBuilds', value: 'true' },
       { key: 'android.enableShrinkResourcesInReleaseBuilds', value: 'true' },
-      { key: 'reactNativeArchitectures', value: 'arm64-v8a' }
+      { key: 'reactNativeArchitectures', value: archs }
     ];
 
     for (const entry of props) {
